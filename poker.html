@@ -1,0 +1,978 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Home Game Bank — Poker Buy-in &amp; Cash-out Tracker</title>
+<meta name="description" content="Track home poker buy-ins, insurance and cash-outs, check the chip count balances, settle up, and keep a hand journal. Runs in your browser.">
+<meta name="theme-color" content="#1F6B4A">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Poker Bank">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@500;600&display=swap">
+<style>
+:root{
+  --bg:#EEF1EC; --surface:#FFFFFF; --surface-2:#F5F7F3; --line:#D6DDD4; --line-2:#C3CCC1;
+  --ink:#16211B; --ink-2:#4A574F; --ink-3:#77837B;
+  --felt:#1F6B4A; --felt-ink:#FFFFFF; --felt-soft:#DCEBE2;
+  --win:#16794F; --loss:#C0392B; --warn:#A76A00; --warn-soft:#FBEFD6; --loss-soft:#F8E1DD; --win-soft:#DDF0E5;
+  --gold:#B8892B;
+  --s-spade:#1B1F1D; --s-heart:#D0342C; --s-diamond:#1F63C6; --s-club:#1C8A4C;
+  --card-bg:#FFFFFF;
+  --display:"Fraunces", Georgia, serif;
+  --body:"Inter", "Segoe UI", system-ui, sans-serif;
+  --mono:"IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --r:10px;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#0E1411; --surface:#161E1A; --surface-2:#1C2621; --line:#2A3630; --line-2:#37453D;
+    --ink:#E4EBE6; --ink-2:#AEBBB3; --ink-3:#7F8C85;
+    --felt:#3FB27C; --felt-ink:#07130D; --felt-soft:#1C3A2C;
+    --win:#4CC98D; --loss:#FF7A6B; --warn:#F0B44A; --warn-soft:#3A2E16; --loss-soft:#3D201C; --win-soft:#173325;
+    --gold:#E0B456;
+    --s-spade:#E9EEEB; --s-heart:#FF6B61; --s-diamond:#6BA4FF; --s-club:#4FD08A;
+    --card-bg:#222C27;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0E1411; --surface:#161E1A; --surface-2:#1C2621; --line:#2A3630; --line-2:#37453D;
+  --ink:#E4EBE6; --ink-2:#AEBBB3; --ink-3:#7F8C85;
+  --felt:#3FB27C; --felt-ink:#07130D; --felt-soft:#1C3A2C;
+  --win:#4CC98D; --loss:#FF7A6B; --warn:#F0B44A; --warn-soft:#3A2E16; --loss-soft:#3D201C; --win-soft:#173325;
+  --gold:#E0B456;
+  --s-spade:#E9EEEB; --s-heart:#FF6B61; --s-diamond:#6BA4FF; --s-club:#4FD08A;
+  --card-bg:#222C27;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 var(--body);padding-inline:16px;padding-block:env(safe-area-inset-top,0px) calc(48px + env(safe-area-inset-bottom,0px))}
+[hidden]{display:none!important}
+.util{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding-top:14px}
+.backlink{font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3);text-decoration:none}
+.backlink:hover{color:var(--felt)}
+.backup{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.backup .when{font-size:12px;color:var(--ink-3)}
+.backup .when.stale{color:var(--warn)}
+.wrap{max-width:1180px;margin:0 auto}
+h1,h2,h3{font-family:var(--display);margin:0;text-wrap:balance;letter-spacing:-.01em}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--felt);outline-offset:2px}
+
+/* top bar */
+.top{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding-block:18px 14px}
+.brand{display:flex;align-items:center;gap:10px}
+.brand-mark{width:30px;height:30px;border-radius:50%;background:var(--felt);position:relative;flex:none;
+  box-shadow:inset 0 0 0 4px var(--felt),inset 0 0 0 6px var(--felt-ink)}
+.brand-mark::after{content:"";position:absolute;inset:0;border-radius:50%;
+  background:repeating-conic-gradient(var(--felt-ink) 0 12deg,transparent 12deg 45deg);
+  -webkit-mask:radial-gradient(circle,transparent 58%,#000 60%,#000 100%);mask:radial-gradient(circle,transparent 58%,#000 60%,#000 100%)}
+.brand h1{font-size:22px}
+.tabs{display:flex;gap:4px;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:3px;margin-left:auto}
+.tab{border:0;background:none;padding:7px 16px;border-radius:999px;cursor:pointer;font-weight:500;color:var(--ink-2)}
+.tab[aria-selected="true"]{background:var(--felt);color:var(--felt-ink)}
+.mode{font-size:12px;color:var(--ink-3);width:100%}
+.mode.local{color:var(--warn)}
+
+/* layout */
+.split{display:grid;grid-template-columns:260px minmax(0,1fr);gap:20px;align-items:start}
+@media (max-width:860px){.split{grid-template-columns:minmax(0,1fr)}}
+.side{display:flex;flex-direction:column;gap:8px}
+.side-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.side-list{display:flex;flex-direction:column;gap:4px}
+@media (max-width:860px){.side-list{flex-direction:row;overflow-x:auto;padding-bottom:4px}.side-item{min-width:190px}}
+.side-item{text-align:left;border:1px solid transparent;background:none;border-radius:var(--r);padding:9px 12px;cursor:pointer;display:flex;flex-direction:column;gap:2px}
+.side-item:hover{background:var(--surface)}
+.side-item[aria-current="true"]{background:var(--surface);border-color:var(--line-2)}
+.side-item .t{font-weight:600;display:flex;gap:6px;align-items:center;justify-content:space-between}
+.side-item .m{font-size:12.5px;color:var(--ink-3)}
+.label{font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3);font-weight:600}
+
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px}
+.stack{display:flex;flex-direction:column;gap:16px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.grow{flex:1 1 auto}
+
+/* controls */
+.btn{border:1px solid var(--line-2);background:var(--surface);border-radius:8px;padding:7px 12px;cursor:pointer;font-weight:500;white-space:nowrap}
+.btn:hover{border-color:var(--ink-3)}
+.btn.primary{background:var(--felt);border-color:var(--felt);color:var(--felt-ink)}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn.ghost{border-color:transparent;background:none;color:var(--ink-2)}
+.btn.ghost:hover{background:var(--surface-2)}
+.btn.danger{color:var(--loss)}
+.btn.danger.armed{background:var(--loss);color:var(--surface);border-color:var(--loss)}
+.btn.sm{padding:4px 9px;font-size:13px;border-radius:7px}
+.inp{border:1px solid var(--line-2);background:var(--surface);border-radius:8px;padding:7px 10px;min-width:0}
+.inp:focus{border-color:var(--felt);outline:none;box-shadow:0 0 0 3px var(--felt-soft)}
+.inp.num{text-align:right}
+textarea.inp{resize:vertical;min-height:62px;width:100%;line-height:1.4}
+.field{display:flex;flex-direction:column;gap:4px;min-width:0}
+.field > span{font-size:12px;color:var(--ink-2);font-weight:500}
+.title-inp{font-family:var(--display);font-size:24px;font-weight:700;border:1px solid transparent;background:none;border-radius:8px;padding:2px 6px;margin-left:-7px;width:100%}
+.title-inp:hover{border-color:var(--line)}
+.title-inp:focus{border-color:var(--felt);outline:none}
+
+.pill{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;padding:2px 9px;border-radius:999px;white-space:nowrap}
+.pill.ok{background:var(--win-soft);color:var(--win)}
+.pill.bad{background:var(--loss-soft);color:var(--loss)}
+.pill.warn{background:var(--warn-soft);color:var(--warn)}
+.pill.mute{background:var(--surface-2);color:var(--ink-2);border:1px solid var(--line)}
+.pos{color:var(--win)} .neg{color:var(--loss)} .zero{color:var(--ink-3)}
+
+/* game */
+.game-grid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;align-items:start}
+@media (max-width:1080px){.game-grid{grid-template-columns:minmax(0,1fr)}}
+.settings{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}
+.settings .inp{width:100%}
+.players{display:flex;flex-direction:column;gap:10px}
+.player{border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 14px;background:var(--surface)}
+.player .name{font-weight:600;border:1px solid transparent;background:none;border-radius:6px;padding:2px 5px;margin-left:-6px;font-size:16px;width:100%;max-width:260px}
+.player .name:hover{border-color:var(--line)}
+.player .name:focus{border-color:var(--felt);outline:none}
+.player .net{text-align:right;font-size:18px;font-weight:600}
+.player .net small{display:block;font-family:var(--body);font-size:11.5px;color:var(--ink-3);font-weight:500}
+.player .lines{grid-column:1 / -1;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+.chips{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+.chip{display:inline-flex;align-items:center;gap:4px;font-family:var(--mono);font-size:13px;padding:3px 4px 3px 9px;border-radius:999px;background:var(--felt-soft);color:var(--ink);border:1px dashed var(--felt)}
+.chip button{border:0;background:none;cursor:pointer;color:var(--ink-3);padding:0 4px;font-size:13px;line-height:1;border-radius:50%}
+.chip button:hover{color:var(--loss)}
+.co{display:flex;align-items:center;gap:6px;margin-left:auto}
+.co .inp{width:110px}
+.co .muted{font-size:12.5px;color:var(--ink-3)}
+.addbuy{display:flex;gap:4px;align-items:center}
+.addbuy .inp{width:76px;padding:4px 8px;font-size:13px}
+.regulars{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+
+.ins-list{display:flex;flex-direction:column;gap:8px}
+.ins{border:1px solid var(--line);border-left:3px solid var(--gold);border-radius:10px;padding:10px 12px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.ins .desc{flex:1 1 220px;min-width:0}
+.ins .desc b{font-weight:600}
+.ins .sub{font-size:12.5px;color:var(--ink-3)}
+.seg{display:inline-flex;border:1px solid var(--line-2);border-radius:8px;overflow:hidden}
+.seg button{border:0;background:var(--surface);padding:5px 10px;font-size:12.5px;cursor:pointer;color:var(--ink-2)}
+.seg button + button{border-left:1px solid var(--line-2)}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--surface);font-weight:600}
+.ins-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;align-items:end;background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:12px}
+.ins-form .inp{width:100%}
+.check{display:flex;gap:7px;align-items:center;font-size:13px;color:var(--ink-2)}
+
+/* settle */
+.settle{position:sticky;top:calc(env(safe-area-inset-top,0px) + 12px)}
+.bal{border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:4px}
+.bal.ok{background:var(--win-soft)} .bal.bad{background:var(--loss-soft)} .bal.wait{background:var(--surface-2);border:1px solid var(--line)}
+.bal .big{font-family:var(--display);font-size:22px;font-weight:700}
+.bal.ok .big{color:var(--win)} .bal.bad .big{color:var(--loss)}
+.bal .why{font-size:13px;color:var(--ink-2)}
+.tally{display:grid;grid-template-columns:1fr auto;gap:4px 12px;font-size:14px}
+.tally dt{color:var(--ink-2)} .tally dd{margin:0;text-align:right}
+.tally .sum{border-top:1px solid var(--line);padding-top:6px;font-weight:600;color:var(--ink)}
+.xfers{display:flex;flex-direction:column;gap:6px;margin:0;padding:0;list-style:none}
+.xfer{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 10px;border-radius:9px;background:var(--surface-2);font-size:14px}
+.xfer .arrow{color:var(--ink-3)}
+.xfer .amt{font-weight:600}
+.xfer span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.warnline{font-size:13px;color:var(--warn);background:var(--warn-soft);padding:8px 10px;border-radius:8px}
+.copybox{width:100%;font-family:var(--mono);font-size:12.5px;min-height:140px}
+
+/* hands */
+.hand-list{display:flex;flex-direction:column;gap:6px}
+.hand-item{text-align:left;border:1px solid var(--line);background:var(--surface);border-radius:11px;padding:10px 12px;cursor:pointer;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 10px;align-items:center}
+.hand-item:hover{border-color:var(--line-2)}
+.hand-item[aria-current="true"]{border-color:var(--felt);box-shadow:0 0 0 2px var(--felt-soft)}
+.hand-item .ttl{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hand-item .meta{grid-column:2 / -1;font-size:12.5px;color:var(--ink-3);display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.cards{display:inline-flex;gap:3px;vertical-align:middle;flex-wrap:wrap}
+.pc{display:inline-flex;align-items:center;justify-content:center;gap:1px;min-width:26px;height:34px;padding:0 3px;border-radius:5px;background:var(--card-bg);border:1px solid var(--line-2);font-family:var(--mono);font-weight:600;font-size:14px;line-height:1;box-shadow:0 1px 0 var(--line)}
+.pc.lg{min-width:34px;height:46px;font-size:18px;border-radius:6px}
+.pc.s{color:var(--s-spade)} .pc.h{color:var(--s-heart)} .pc.d{color:var(--s-diamond)} .pc.c{color:var(--s-club)}
+.pc.empty{color:var(--ink-3);border-style:dashed;font-weight:500}
+.board-gap{width:8px;display:inline-block}
+.filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.hand-form{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}
+.hand-form .inp{width:100%}
+.c2{grid-column:span 2} .c3{grid-column:span 3} .c6{grid-column:1 / -1}
+@media (max-width:640px){.hand-form{grid-template-columns:repeat(2,minmax(0,1fr))}.c2,.c3{grid-column:span 1}.c6{grid-column:1 / -1}.c3.wide{grid-column:1 / -1}}
+.preview{min-height:48px;display:flex;align-items:center;gap:4px}
+.streets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media (max-width:640px){.streets{grid-template-columns:minmax(0,1fr)}}
+.hint{font-size:12.5px;color:var(--ink-3)}
+.empty-state{padding:30px 18px;text-align:center;color:var(--ink-2);display:flex;flex-direction:column;gap:12px;align-items:center}
+.empty-state h2{font-size:22px;color:var(--ink)}
+.section-h{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.section-h h3{font-size:17px}
+
+/* stats */
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.tile{border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:2px;background:var(--surface)}
+.tile .v{font-family:var(--mono);font-variant-numeric:tabular-nums;font-size:20px;font-weight:600}
+.tile.hero{background:var(--surface-2)}
+.tile.hero .v{font-family:var(--display);font-size:30px;font-weight:700;letter-spacing:-.02em}
+.tile .k{font-size:12px;color:var(--ink-3);font-weight:500}
+.chart-box{position:relative;width:100%;min-height:240px}
+.chart-box svg{display:block;width:100%;height:240px;overflow:visible}
+.chart-box .ax{fill:var(--ink-3);font:11px var(--mono)}
+.chart-box .grid{stroke:var(--line);stroke-width:1}
+.chart-box .zero{stroke:var(--ink-3);stroke-width:1}
+.chart-box .ln{fill:none;stroke:var(--felt);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.chart-box .ar{fill:var(--felt);opacity:.12}
+.chart-box .dot{fill:var(--felt);stroke:var(--surface);stroke-width:2}
+.chart-box .end-label{fill:var(--ink);font:600 12px var(--mono)}
+.chart-box .cross{stroke:var(--ink-3);stroke-width:1;stroke-dasharray:3 3}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--surface);border-radius:8px;padding:7px 10px;font-size:12.5px;line-height:1.35;white-space:nowrap;transform:translate(-50%,calc(-100% - 12px));z-index:2}
+.tip b{font-family:var(--mono);font-weight:600}
+.tbl-wrap{overflow-x:auto;margin-inline:-4px}
+table.tbl{width:100%;border-collapse:collapse;font-size:14px;min-width:560px}
+.tbl th{text-align:left;font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3);font-weight:600;padding:6px 8px;border-bottom:1px solid var(--line)}
+.tbl td{padding:8px;border-bottom:1px solid var(--line);vertical-align:middle}
+.tbl td.r,.tbl th.r{text-align:right}
+.tbl td.r{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.tbl tr.click{cursor:pointer}
+.tbl tr.click:hover td{background:var(--surface-2)}
+.tbl tr[aria-current="true"] td{background:var(--felt-soft)}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 18px);background:var(--ink);color:var(--surface);padding:10px 14px;border-radius:10px;display:flex;gap:12px;align-items:center;font-size:14px;z-index:10;max-width:calc(100% - 32px);box-shadow:0 6px 24px rgba(0,0,0,.25)}
+.toast button{background:none;border:0;color:var(--felt-soft);font-weight:600;cursor:pointer;text-decoration:underline}
+@media (prefers-reduced-motion:no-preference){.toast{animation:up .18s ease-out}@keyframes up{from{transform:translate(-50%,8px);opacity:0}}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="util">
+    <a class="backlink" href="./">← All tools</a>
+    <div class="backup">
+      <span class="when" id="backup-when"></span>
+      <button class="btn sm" data-act="export">Export backup</button>
+      <button class="btn sm" data-act="import">Import backup</button>
+      <input type="file" id="import-file" accept="application/json,.json" hidden>
+    </div>
+  </div>
+  <header class="top">
+    <div class="brand"><div class="brand-mark" aria-hidden="true"></div><h1>Home Game Bank</h1></div>
+    <nav class="tabs" role="tablist" aria-label="Sections">
+      <button class="tab" role="tab" id="tab-bank" data-act="tab" data-v="bank">Bank</button>
+      <button class="tab" role="tab" id="tab-hands" data-act="tab" data-v="hands">Hands</button>
+      <button class="tab" role="tab" id="tab-stats" data-act="tab" data-v="stats">Stats</button>
+    </nav>
+    <div class="mode" id="mode">Connecting…</div>
+  </header>
+  <main id="app"></main>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+(() => {
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = p => p + '_' + Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4);
+const r2 = x => Math.round((+x || 0) * 100) / 100;
+const sum = a => r2((a || []).reduce((s, x) => s + (+x || 0), 0));
+const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); };
+const clone = o => JSON.parse(JSON.stringify(o));
+const niceDate = s => { if (!s) return ''; const d = new Date(s + 'T12:00:00'); return isNaN(d) ? s : d.toLocaleDateString(undefined, {weekday:'short', month:'short', day:'numeric'}); };
+
+/* ---------- storage: this device only (localStorage), with file backups ---------- */
+const Store = {
+  mode: 'pending', ok: true, listeners: {}, local: {games: {}, hands: {}},
+  async init() {
+    try { const raw = localStorage.getItem('hgb-data'); if (raw) this.local = Object.assign({games: {}, hands: {}}, JSON.parse(raw)); }
+    catch (e) { this.ok = false; }
+    // ask the browser not to clear this site's data under storage pressure
+    try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
+    this.mode = 'local';
+  },
+  list(coll) { return Object.entries(this.local[coll]).map(([id, v]) => Object.assign({}, clone(v), {id})); },
+  subscribe(coll, cb) { this.listeners[coll] = cb; cb(this.list(coll)); },
+  save(coll, obj) { const data = clone(obj); delete data.id; this.local[coll][obj.id] = data; this.persist(coll); },
+  remove(coll, id) { delete this.local[coll][id]; this.persist(coll); },
+  persist(coll) {
+    try { localStorage.setItem('hgb-data', JSON.stringify(this.local)); this.ok = true; }
+    catch (e) { this.ok = false; toast("Couldn't save on this device. Private browsing or full storage can block saving. Export a backup now."); }
+    const cb = this.listeners[coll];
+    if (cb) cb(this.list(coll));
+  },
+  merge(data) {
+    let g = 0, h = 0;
+    Object.entries(data.games || {}).forEach(([id, v]) => { if (v && Array.isArray(v.players)) { this.local.games[id] = v; g++; } });
+    Object.entries(data.hands || {}).forEach(([id, v]) => { if (v && typeof v === 'object') { this.local.hands[id] = v; h++; } });
+    this.persist('games'); this.persist('hands');
+    return {g, h};
+  }
+};
+
+/* ---------- backup ---------- */
+function lastBackup() { try { return +localStorage.getItem('hgb-backup') || 0; } catch (e) { return 0; } }
+function renderBackupWhen() {
+  const el = document.getElementById('backup-when'); if (!el) return;
+  const t = lastBackup(), n = Object.keys(Store.local.games).length + Object.keys(Store.local.hands).length;
+  const days = t ? Math.floor((Date.now() - t) / 864e5) : null;
+  el.textContent = !n ? '' : !t ? 'Never backed up' : days === 0 ? 'Backed up today' : `Last backup ${days} day${days > 1 ? 's' : ''} ago`;
+  el.className = 'when' + (n && (!t || days >= 14) ? ' stale' : '');
+}
+function exportBackup() {
+  const payload = {app: 'home-game-bank', version: 1, exportedAt: new Date().toISOString(), games: Store.local.games, hands: Store.local.hands};
+  const blob = new Blob([JSON.stringify(payload, null, 1)], {type: 'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = `poker-bank-backup-${today()}.json`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  try { localStorage.setItem('hgb-backup', String(Date.now())); } catch (e) {}
+  renderBackupWhen();
+  toast(`Backup saved: ${Object.keys(payload.games).length} games, ${Object.keys(payload.hands).length} hands`);
+}
+function importBackup(file) {
+  const r = new FileReader();
+  r.onload = () => {
+    try {
+      const data = JSON.parse(r.result);
+      if (!data || data.app !== 'home-game-bank') throw new Error('not ours');
+      const {g, h} = Store.merge(data);
+      toast(`Imported ${g} games and ${h} hands. Records with the same ID were replaced.`);
+    } catch (e) { toast("That file isn't a Home Game Bank backup. Choose a file named poker-bank-backup-….json."); }
+  };
+  r.onerror = () => toast("Couldn't read that file. Try again.");
+  r.readAsText(file);
+}
+document.getElementById('import-file').addEventListener('change', e => { const f = e.target.files && e.target.files[0]; if (f) importBackup(f); e.target.value = ''; });
+
+/* ---------- state ---------- */
+let games = [], hands = [];
+const ui = { tab: 'bank', gameId: null, handId: null, draft: null, filter: 'all', q: '', confirm: null, insDraft: null, copyText: null, loaded: {games:false, hands:false} };
+ui.statPlayer = null;
+try { const t = localStorage.getItem('hgb-tab'); if (['hands', 'bank', 'stats'].includes(t)) ui.tab = t; ui.statPlayer = localStorage.getItem('hgb-me'); } catch (e) {}
+if (location.hash === '#hands' || location.hash === '#stats') ui.tab = location.hash.slice(1);
+
+/* ---------- render scheduling (never swap DOM mid-click) ---------- */
+let pointerDown = false, pending = false;
+document.addEventListener('pointerdown', () => { pointerDown = true; }, true);
+document.addEventListener('pointerup', () => { pointerDown = false; if (pending) setTimeout(flush, 0); }, true);
+document.addEventListener('pointercancel', () => { pointerDown = false; if (pending) setTimeout(flush, 0); }, true);
+function schedule() { pending = true; if (!pointerDown) setTimeout(flush, 0); }
+function flush() { if (!pending || pointerDown) return; pending = false; render(); }
+
+function render() {
+  const a = document.activeElement;
+  const keep = a && a.id && a.closest('#app') ? {id: a.id, val: a.value, s: a.selectionStart, e: a.selectionEnd, typing: a.matches('input[type=text],input:not([type]),textarea,input[type=number]')} : null;
+  document.querySelectorAll('.tab').forEach(t => t.setAttribute('aria-selected', t.dataset.v === ui.tab));
+  const m = $('#mode');
+  if (Store.mode === 'local') {
+    m.textContent = Store.ok ? 'Saved on this device only. Nothing is uploaded. Export a backup to keep a copy or move to another phone.' : "Saving is blocked in this browser (private mode or full storage). Export a backup before you close this page.";
+    m.className = Store.ok ? 'mode' : 'mode local';
+  }
+  renderBackupWhen();
+  $('#app').innerHTML = ui.tab === 'bank' ? renderBank() : ui.tab === 'hands' ? renderHands() : renderStats();
+  if (ui.tab === 'stats') drawChart();
+  if (keep) {
+    const el = document.getElementById(keep.id);
+    if (el) {
+      if (keep.typing && el.value !== keep.val && el.dataset.keep !== 'no') el.value = keep.val;
+      el.focus({preventScroll: true});
+      try { if (keep.s != null) el.setSelectionRange(keep.s, keep.e); } catch (e) {}
+    }
+  }
+}
+
+/* ---------- toast ---------- */
+let toastTimer, toastUndo = null;
+function toast(msg, undo) {
+  const t = $('#toast'); toastUndo = undo || null;
+  t.innerHTML = esc(msg) + (undo ? ' <button type="button" data-act="undo">Undo</button>' : '');
+  t.hidden = false; clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.hidden = true; toastUndo = null; }, undo ? 6000 : 3500);
+}
+
+/* ---------- money math ---------- */
+function money(g, x) {
+  x = r2(x); const abs = Math.abs(x);
+  const s = abs.toLocaleString(undefined, {minimumFractionDigits: abs % 1 ? 2 : 0, maximumFractionDigits: 2});
+  return (x < 0 ? '−' : '') + (g.currency || '$') + s;
+}
+const signed = (g, x) => (r2(x) > 0 ? '+' : '') + money(g, x);
+const cls = x => r2(x) > 0 ? 'pos' : r2(x) < 0 ? 'neg' : 'zero';
+const chipsFmt = x => (Math.round(x * 100) / 100).toLocaleString();
+
+function calc(g) {
+  const cv = +g.chipValue > 0 ? +g.chipValue : 1;
+  const people = g.players.map(p => ({ id: p.id, name: p.name || 'Unnamed', bi: sum(p.buyins), out: p.cashout == null || p.cashout === '' ? null : r2(+p.cashout * cv), ins: 0 }));
+  const byId = Object.fromEntries(people.map(p => [p.id, p]));
+  let house = 0, usesHouse = false, pendingIns = 0;
+  (g.insurance || []).forEach(i => {
+    if (i.inChips) return;
+    if (i.outcome === 'pending') pendingIns++;
+    const toInsurer = r2((+i.premium || 0) - (i.outcome === 'paid' ? (+i.payout || 0) : 0));
+    if (byId[i.buyer]) byId[i.buyer].ins = r2(byId[i.buyer].ins - toInsurer);
+    if (i.insurer === 'house') { house = r2(house + toInsurer); usesHouse = true; }
+    else if (byId[i.insurer]) byId[i.insurer].ins = r2(byId[i.insurer].ins + toInsurer);
+  });
+  people.forEach(p => { p.net = r2((p.out || 0) - p.bi + p.ins); });
+  const totalIn = sum(people.map(p => p.bi));
+  const counted = sum(people.map(p => p.out || 0));
+  const missing = people.filter(p => p.out == null && (p.bi > 0 || true));
+  const diff = r2(counted - totalIn);
+  const balanced = people.length > 0 && missing.length === 0 && Math.abs(diff) < 0.005;
+  const parties = people.map(p => ({name: p.name, net: p.net}));
+  if (usesHouse) parties.push({name: 'House', net: house});
+  return { cv, people, totalIn, counted, missing, diff, diffChips: r2(diff / cv), balanced, pendingIns, house, usesHouse, transfers: balanced ? settle(parties) : [] };
+}
+
+function settle(parties) {
+  const cr = [], db = [];
+  parties.forEach(p => { const c = Math.round(p.net * 100); if (c > 0) cr.push({n: p.name, c}); else if (c < 0) db.push({n: p.name, c: -c}); });
+  cr.sort((a, b) => b.c - a.c); db.sort((a, b) => b.c - a.c);
+  const out = []; let i = 0, j = 0;
+  while (i < db.length && j < cr.length) {
+    const amt = Math.min(db[i].c, cr[j].c);
+    out.push({from: db[i].n, to: cr[j].n, amt: amt / 100});
+    db[i].c -= amt; cr[j].c -= amt;
+    if (!db[i].c) i++; if (!cr[j].c) j++;
+  }
+  return out;
+}
+
+/* ---------- mutations ---------- */
+function curGame() { return games.find(g => g.id === ui.gameId) || null; }
+function mutateGame(fn) {
+  const g = curGame(); if (!g) return;
+  const next = clone(g); fn(next);
+  games = games.map(x => x.id === next.id ? next : x);
+  Store.save('games', next); schedule();
+}
+function newGame() {
+  const last = sortedGames()[0];
+  const g = { id: uid('g'), name: 'Game night', date: today(), currency: last ? last.currency : 'RM', chipValue: last ? last.chipValue : 1, defaultBuyin: last ? last.defaultBuyin : 100, status: 'open', players: [], insurance: [], createdAt: Date.now() };
+  games = [g, ...games]; ui.gameId = g.id; Store.save('games', g); schedule();
+  setTimeout(() => { const el = document.getElementById('add-player'); if (el) el.focus(); }, 30);
+}
+function sortedGames() { return [...games].sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || 0) - (a.createdAt || 0)); }
+
+/* ---------- BANK view ---------- */
+function renderBank() {
+  if (!ui.loaded.games) return `<div class="panel empty-state"><p>Loading your games…</p></div>`;
+  const list = sortedGames();
+  if (!ui.gameId || !curGame()) ui.gameId = list[0] ? list[0].id : null;
+  const g = curGame();
+  const side = `<aside class="side">
+    <div class="side-head"><span class="label">Games</span><button class="btn sm primary" data-act="new-game">New game</button></div>
+    <div class="side-list">${list.map(x => {
+      const c = calc(x);
+      const st = x.status === 'closed' ? '<span class="pill mute">Closed</span>' : c.balanced ? '<span class="pill ok">Balanced</span>' : '<span class="pill warn">Open</span>';
+      return `<button class="side-item" data-act="pick-game" data-id="${x.id}" aria-current="${x.id === ui.gameId}">
+        <span class="t"><span>${esc(x.name || 'Game')}</span>${st}</span>
+        <span class="m">${esc(niceDate(x.date))} · ${x.players.length} players · <span class="num">${money(x, c.totalIn)}</span> in</span></button>`;
+    }).join('') || '<p class="hint">No games yet.</p>'}</div>
+  </aside>`;
+  if (!g) return `<div class="split">${side}<section class="panel empty-state">
+      <h2>Start tonight's bank</h2>
+      <p>Add players, tap to log each buy-in, record insurance, then enter chip counts at the end. The bank checks that chips out match money in and tells everyone who pays whom.</p>
+      <button class="btn primary" data-act="new-game">New game</button></section></div>`;
+  return `<div class="split">${side}<section class="stack">${renderGame(g)}</section></div>`;
+}
+
+function renderGame(g) {
+  const c = calc(g);
+  const closed = g.status === 'closed';
+  const inGame = new Set(g.players.map(p => (p.name || '').trim().toLowerCase()));
+  const regulars = [];
+  sortedGames().forEach(x => x.players.forEach(p => { const n = (p.name || '').trim(); if (n && !inGame.has(n.toLowerCase()) && !regulars.some(r => r.toLowerCase() === n.toLowerCase())) regulars.push(n); }));
+  const delArmed = ui.confirm === 'game:' + g.id;
+
+  const head = `<div class="panel stack">
+    <div class="row" style="align-items:flex-start">
+      <div class="grow" style="min-width:200px"><label class="label" for="g-name">Game</label>
+        <input class="title-inp" id="g-name" data-ch="g-name" value="${esc(g.name)}" aria-label="Game name"></div>
+      <div class="row">
+        <button class="btn sm" data-act="toggle-closed">${closed ? 'Reopen game' : 'Close game'}</button>
+        <button class="btn sm danger ${delArmed ? 'armed' : ''}" data-act="del-game">${delArmed ? 'Tap again to delete' : 'Delete'}</button>
+      </div>
+    </div>
+    <div class="settings">
+      <label class="field"><span>Date</span><input type="date" class="inp" id="g-date" data-ch="g-date" value="${esc(g.date)}"></label>
+      <label class="field"><span>Standard buy-in</span><input type="number" inputmode="decimal" min="0" class="inp num" id="g-buyin" data-ch="g-buyin" value="${esc(g.defaultBuyin)}"></label>
+      <label class="field"><span>Value of 1 chip</span><input type="number" inputmode="decimal" min="0" step="any" class="inp num" id="g-cv" data-ch="g-cv" value="${esc(g.chipValue)}"></label>
+      <label class="field"><span>Currency</span><input class="inp" id="g-cur" data-ch="g-cur" maxlength="4" value="${esc(g.currency)}"></label>
+      <label class="field"><span>Start time</span><input type="time" class="inp" id="g-start" data-ch="g-start" value="${esc(g.start || '')}"></label>
+      <label class="field"><span>End time</span><input type="time" class="inp" id="g-end" data-ch="g-end" value="${esc(g.end || '')}"></label>
+    </div>
+  </div>`;
+
+  const players = `<div class="panel stack">
+    <div class="section-h"><h3>Players &amp; buy-ins</h3><span class="hint">Buy-ins in ${esc(g.currency || '$')}. Cash-out in chips.</span></div>
+    <div class="players">${c.people.map((p, idx) => {
+      const pl = g.players[idx];
+      const confirmP = ui.confirm === 'player:' + p.id;
+      return `<div class="player">
+        <div><input class="name" id="pn-${p.id}" data-ch="p-name" data-id="${p.id}" value="${esc(pl.name)}" placeholder="Player name" aria-label="Player name"></div>
+        <div class="net num ${p.out == null ? 'zero' : cls(p.net)}">${p.out == null ? '—' : signed(g, p.net)}<small>${p.out == null ? 'waiting on count' : 'net'}${p.ins ? ' · ins ' + signed(g, p.ins) : ''}</small></div>
+        <div class="lines">
+          <div class="chips">${pl.buyins.map((b, bi) => `<span class="chip">${money(g, b)}<button data-act="rm-buy" data-id="${p.id}" data-i="${bi}" aria-label="Remove ${money(g, b)} buy-in">×</button></span>`).join('')}
+            <span class="num" style="font-size:13px;color:var(--ink-2)">${pl.buyins.length ? '= ' + money(g, p.bi) : 'no buy-ins yet'}</span></div>
+          <div class="addbuy">
+            <button class="btn sm primary" data-act="buy" data-id="${p.id}">+ ${money(g, g.defaultBuyin || 0)}</button>
+            <input class="inp num" type="number" inputmode="decimal" min="0" id="cb-${p.id}" data-keep="no" placeholder="other" aria-label="Custom buy-in for ${esc(p.name)}" data-enter="buy-custom" data-id="${p.id}">
+            <button class="btn sm" data-act="buy-custom" data-id="${p.id}">Add</button>
+          </div>
+          <div class="co">
+            <label class="muted" for="co-${p.id}">Cash-out chips</label>
+            <input class="inp num" type="number" inputmode="decimal" min="0" step="any" id="co-${p.id}" data-ch="p-co" data-id="${p.id}" value="${pl.cashout == null ? '' : esc(pl.cashout)}" placeholder="count">
+            ${c.cv !== 1 && p.out != null ? `<span class="muted num">= ${money(g, p.out)}</span>` : ''}
+            <button class="btn sm ghost ${confirmP ? 'danger armed' : ''}" data-act="rm-player" data-id="${p.id}" aria-label="Remove player">${confirmP ? 'Remove?' : '✕'}</button>
+          </div>
+        </div>
+      </div>`;
+    }).join('') || '<p class="hint">No players yet. Add everyone at the table.</p>'}</div>
+    <div class="row">
+      <input class="inp grow" id="add-player" data-keep="no" placeholder="Add player name" data-enter="add-player" style="max-width:280px">
+      <button class="btn" data-act="add-player">Add player</button>
+    </div>
+    ${regulars.length ? `<div class="regulars"><span class="hint">Regulars:</span>${regulars.slice(0, 12).map(n => `<button class="btn sm" data-act="add-regular" data-name="${esc(n)}">+ ${esc(n)}</button>`).join('')}</div>` : ''}
+  </div>`;
+
+  const nameOf = id => id === 'house' ? 'House' : ((g.players.find(p => p.id === id) || {}).name || 'Removed player');
+  const d = ui.insDraft && ui.insDraft.gameId === g.id ? ui.insDraft : null;
+  const opts = (sel, withHouse) => (withHouse ? `<option value="house" ${sel === 'house' ? 'selected' : ''}>House / bank</option>` : '') + g.players.map(p => `<option value="${p.id}" ${sel === p.id ? 'selected' : ''}>${esc(p.name || 'Unnamed')}</option>`).join('');
+  const insurance = `<div class="panel stack">
+    <div class="section-h"><h3>Insurance</h3>${d ? '' : `<button class="btn sm" data-act="ins-new" ${g.players.length ? '' : 'disabled'}>Add insurance</button>`}</div>
+    <p class="hint" style="margin:0">The buyer pays the premium to the insurer. If the buyer loses the hand, the insurer pays the payout. Settled here in cash, unless you tick "paid in chips at the table".</p>
+    ${d ? `<div class="ins-form">
+      <label class="field"><span>Buyer (all-in player)</span><select class="inp" id="i-buyer" data-ch="i-buyer">${opts(d.buyer, false)}</select></label>
+      <label class="field"><span>Insurer</span><select class="inp" id="i-insurer" data-ch="i-insurer">${opts(d.insurer, true)}</select></label>
+      <label class="field"><span>Premium paid</span><input type="number" inputmode="decimal" min="0" class="inp num" id="i-prem" data-ch="i-prem" value="${esc(d.premium)}"></label>
+      <label class="field"><span>Payout if buyer loses</span><input type="number" inputmode="decimal" min="0" class="inp num" id="i-pay" data-ch="i-pay" value="${esc(d.payout)}"></label>
+      <label class="field" style="grid-column:1 / -1"><span>Note (optional)</span><input class="inp" id="i-note" data-ch="i-note" value="${esc(d.note)}" placeholder="e.g. AA vs KK, 2 outs on the river"></label>
+      <label class="check"><input type="checkbox" id="i-chips" data-ch="i-chips" ${d.inChips ? 'checked' : ''}> Paid in chips at the table</label>
+      <div class="row" style="justify-content:flex-end;grid-column:span 2"><button class="btn ghost" data-act="ins-cancel">Cancel</button><button class="btn primary" data-act="ins-save">Save insurance</button></div>
+    </div>` : ''}
+    <div class="ins-list">${(g.insurance || []).map(i => `<div class="ins">
+      <div class="desc"><b>${esc(nameOf(i.buyer))}</b> bought from <b>${esc(nameOf(i.insurer))}</b>
+        <div class="sub num">Premium ${money(g, i.premium)} · pays ${money(g, i.payout)}${i.inChips ? ' · paid in chips' : ''}${i.note ? ' · ' + esc(i.note) : ''}</div></div>
+      <div class="seg" role="group" aria-label="Result">
+        <button data-act="ins-out" data-id="${i.id}" data-v="pending" aria-pressed="${i.outcome === 'pending'}">Pending</button>
+        <button data-act="ins-out" data-id="${i.id}" data-v="safe" aria-pressed="${i.outcome === 'safe'}">Buyer won</button>
+        <button data-act="ins-out" data-id="${i.id}" data-v="paid" aria-pressed="${i.outcome === 'paid'}">Buyer lost, paid out</button>
+      </div>
+      <button class="btn sm ghost" data-act="ins-rm" data-id="${i.id}" aria-label="Remove insurance">✕</button>
+    </div>`).join('') || (d ? '' : '<p class="hint" style="margin:0">No insurance this game.</p>')}</div>
+  </div>`;
+
+  // settle panel
+  let bal;
+  if (!c.people.length) bal = `<div class="bal wait"><span class="big">No players</span><span class="why">Add players to start the bank.</span></div>`;
+  else if (c.missing.length) bal = `<div class="bal wait"><span class="big">Waiting on ${c.missing.length} count${c.missing.length > 1 ? 's' : ''}</span><span class="why">${c.missing.map(p => esc(p.name)).join(', ')} still need${c.missing.length > 1 ? '' : 's'} a cash-out chip count. Enter 0 for anyone who busted.</span></div>`;
+  else if (!c.balanced) bal = `<div class="bal bad"><span class="big">Off by <span class="num">${signed(g, c.diff)}</span></span><span class="why">${c.diff > 0 ? 'More chips counted than were bought.' : 'Fewer chips counted than were bought.'} That's <span class="num">${chipsFmt(Math.abs(c.diffChips))}</span> chips. Recount stacks or check for a missing buy-in.</span></div>`;
+  else bal = `<div class="bal ok"><span class="big">Balanced</span><span class="why">Chips out match money in exactly. Ready to settle.</span></div>`;
+
+  const settleP = `<aside class="panel stack settle">
+    <h3 style="font-size:17px">Cash out</h3>
+    ${bal}
+    <dl class="tally num">
+      <dt>Money in (buy-ins)</dt><dd>${money(g, c.totalIn)}</dd>
+      <dt>Chips in play</dt><dd>${chipsFmt(c.totalIn / c.cv)}</dd>
+      <dt>Chips counted</dt><dd>${chipsFmt(c.counted / c.cv)}</dd>
+      ${c.usesHouse ? `<dt>House insurance net</dt><dd class="${cls(c.house)}">${signed(g, c.house)}</dd>` : ''}
+      <dt class="sum">Difference</dt><dd class="sum ${c.missing.length ? 'zero' : Math.abs(c.diff) < .005 ? 'pos' : 'neg'}">${c.missing.length ? '—' : signed(g, c.diff)}</dd>
+    </dl>
+    ${c.pendingIns ? `<div class="warnline">${c.pendingIns} insurance deal${c.pendingIns > 1 ? 's are' : ' is'} still pending. Only the premium counts until you mark the result.</div>` : ''}
+    ${c.balanced ? `<div class="stack" style="gap:8px">
+      <span class="label">Who pays whom</span>
+      ${c.transfers.length ? `<ul class="xfers">${c.transfers.map(t => `<li class="xfer"><span>${esc(t.from)}</span><span class="arrow">→</span><span>${esc(t.to)}</span><span class="amt num">${money(g, t.amt)}</span></li>`).join('')}</ul>` : '<p class="hint" style="margin:0">Everyone broke even. Nothing to pay.</p>'}
+      <button class="btn" data-act="copy">Copy summary for the group chat</button>
+      ${ui.copyText ? `<textarea class="inp copybox" id="copybox" readonly>${esc(ui.copyText)}</textarea>` : ''}
+    </div>` : ''}
+  </aside>`;
+
+  return `<div class="game-grid"><div class="stack">${head}${players}${insurance}</div>${settleP}</div>`;
+}
+
+function summaryText(g) {
+  const c = calc(g);
+  const lines = [`${g.name || 'Game'}, ${niceDate(g.date)}`, `Total in: ${money(g, c.totalIn)}`, '', 'Results:'];
+  [...c.people].sort((a, b) => b.net - a.net).forEach(p => lines.push(`${p.name}: ${signed(g, p.net)} (in ${money(g, p.bi)}, out ${money(g, p.out || 0)}${p.ins ? ', insurance ' + signed(g, p.ins) : ''})`));
+  if (c.usesHouse) lines.push(`House (insurance): ${signed(g, c.house)}`);
+  lines.push('', 'Payments:');
+  if (!c.transfers.length) lines.push('None, everyone broke even.');
+  c.transfers.forEach(t => lines.push(`${t.from} pays ${t.to} ${money(g, t.amt)}`));
+  return lines.join('\n');
+}
+
+/* ---------- HANDS view ---------- */
+const SUIT = {s: '♠', h: '♥', d: '♦', c: '♣', '♠': 's', '♥': 'h', '♦': 'd', '♣': 'c'};
+function parseCards(str) {
+  const out = []; const re = /(10|[2-9tjqka])\s*([shdc♠♥♦♣])/gi; let m;
+  while ((m = re.exec(str || ''))) { let r = m[1].toUpperCase(); if (r === '10') r = 'T'; let s = m[2].toLowerCase(); if (SUIT[s] && s.length === 1 && !'shdc'.includes(s)) s = SUIT[s]; out.push({r, s}); }
+  return out;
+}
+function cardsHtml(str, lg, slots) {
+  const cs = parseCards(str);
+  let html = cs.map((c, i) => (slots && (i === 3 || i === 4) ? '<span class="board-gap"></span>' : '') + `<span class="pc ${c.s}${lg ? ' lg' : ''}" aria-label="${c.r} of ${({s:'spades',h:'hearts',d:'diamonds',c:'clubs'})[c.s]}">${c.r === 'T' ? '10' : c.r}${SUIT[c.s]}</span>`).join('');
+  if (slots) for (let i = cs.length; i < slots; i++) html += (i === 3 || i === 4 ? '<span class="board-gap"></span>' : '') + `<span class="pc empty${lg ? ' lg' : ''}">?</span>`;
+  return `<span class="cards">${html}</span>`;
+}
+const POSITIONS = ['UTG', 'UTG+1', 'UTG+2', 'LJ', 'HJ', 'CO', 'BTN', 'SB', 'BB', 'Straddle'];
+function blankHand() {
+  const open = sortedGames().find(g => g.status !== 'closed');
+  return { id: null, title: '', date: today(), gameId: open ? open.id : '', stakes: '', pos: 'BTN', cards: '', villain: '', stack: '', board: '', pre: '', flop: '', turn: '', river: '', result: '', tags: '', status: 'review', lesson: '', createdAt: Date.now() };
+}
+function filteredHands() {
+  const q = ui.q.trim().toLowerCase();
+  return [...hands].filter(h => ui.filter === 'all' || h.status === ui.filter)
+    .filter(h => !q || [h.title, h.tags, h.villain, h.pre, h.flop, h.turn, h.river, h.lesson, h.stakes, h.pos].join(' ').toLowerCase().includes(q))
+    .sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || 0) - (a.createdAt || 0));
+}
+function renderHands() {
+  if (!ui.loaded.hands) return `<div class="panel empty-state"><p>Loading your hands…</p></div>`;
+  const list = filteredHands();
+  if (!ui.draft) {
+    const h = hands.find(x => x.id === ui.handId) || (list[0] || null);
+    ui.draft = h ? clone(h) : blankHand();
+    ui.handId = h ? h.id : null;
+  }
+  const counts = {all: hands.length, review: hands.filter(h => h.status === 'review').length, done: hands.filter(h => h.status === 'done').length};
+  const side = `<aside class="side">
+    <div class="side-head"><span class="label">Hands</span><button class="btn sm primary" data-act="new-hand">Log a hand</button></div>
+    <input class="inp" id="h-q" data-in="q" placeholder="Search notes, tags, villain" value="${esc(ui.q)}" aria-label="Search hands">
+    <div class="seg" role="group" aria-label="Filter">
+      ${[['all', 'All'], ['review', 'To review'], ['done', 'Reviewed']].map(([k, l]) => `<button data-act="filter" data-v="${k}" aria-pressed="${ui.filter === k}">${l} ${counts[k]}</button>`).join('')}
+    </div>
+    <div class="hand-list">${list.map(h => {
+      const res = h.result === '' || h.result == null ? null : +h.result;
+      const g = games.find(x => x.id === h.gameId) || {currency: '$'};
+      return `<button class="hand-item" data-act="pick-hand" data-id="${h.id}" aria-current="${h.id === ui.handId}">
+        ${cardsHtml(h.cards)}
+        <span class="ttl">${esc(h.title || (h.pos + (h.villain ? ' vs ' + h.villain : '')))}</span>
+        <span class="num ${res == null ? 'zero' : cls(res)}" style="font-weight:600">${res == null ? '' : signed(g, res)}</span>
+        <span class="meta">${esc(niceDate(h.date))}${h.stakes ? ' · ' + esc(h.stakes) : ''} · ${esc(h.pos)} ${h.status === 'review' ? '<span class="pill warn">To review</span>' : '<span class="pill ok">Reviewed</span>'}</span>
+      </button>`;
+    }).join('') || `<p class="hint">${hands.length ? 'No hands match.' : 'No hands logged yet.'}</p>`}</div>
+  </aside>`;
+  return `<div class="split">${side}<section>${renderHandForm(ui.draft)}</section></div>`;
+}
+function renderHandForm(h) {
+  const isNew = !h.id;
+  const delArmed = ui.confirm === 'hand:' + h.id;
+  const gOpts = `<option value="">No game</option>` + sortedGames().map(g => `<option value="${g.id}" ${g.id === h.gameId ? 'selected' : ''}>${esc(g.name)} · ${esc(niceDate(g.date))}</option>`).join('');
+  const f = (k, label, cls, extra) => `<label class="field ${cls}"><span>${label}</span><input class="inp" id="h-${k}" data-h="${k}" value="${esc(h[k])}" ${extra || ''}></label>`;
+  const t = (k, label) => `<label class="field"><span>${label}</span><textarea class="inp" id="h-${k}" data-h="${k}" rows="3" placeholder="${({pre:'e.g. UTG opens 10, I 3-bet 35 on BTN, UTG calls', flop:'Pot 75. UTG checks, I bet 40, call', turn:'', river:''})[k] || ''}">${esc(h[k])}</textarea></label>`;
+  return `<div class="panel stack">
+    <div class="section-h">
+      <h3>${isNew ? 'Log a hand' : 'Hand review'}</h3>
+      <div class="row">
+        ${isNew ? '' : `<button class="btn sm danger ${delArmed ? 'armed' : ''}" data-act="del-hand">${delArmed ? 'Tap again to delete' : 'Delete'}</button>`}
+        <button class="btn primary" data-act="save-hand">${isNew ? 'Save hand' : 'Save changes'}</button>
+      </div>
+    </div>
+    <div class="row" style="gap:24px;align-items:flex-end">
+      <div class="field"><span class="label">Hero</span><div class="preview" id="pv-cards">${cardsHtml(h.cards, true, 2)}</div></div>
+      <div class="field"><span class="label">Board</span><div class="preview" id="pv-board">${cardsHtml(h.board, true, 5)}</div></div>
+    </div>
+    <div class="hand-form">
+      ${f('title', 'Short title', 'c6', 'placeholder="e.g. Hero call with second pair vs Ben"')}
+      ${f('cards', 'Hero cards', 'c2', 'placeholder="AhKs" autocomplete="off"')}
+      ${f('board', 'Board', 'c2', 'placeholder="Qh 7d 2c 9s 4h" autocomplete="off"')}
+      <label class="field c2"><span>Hero position</span><select class="inp" id="h-pos" data-h="pos">${POSITIONS.map(p => `<option ${p === h.pos ? 'selected' : ''}>${p}</option>`).join('')}</select></label>
+      <label class="field c2"><span>Date</span><input type="date" class="inp" id="h-date" data-h="date" value="${esc(h.date)}"></label>
+      <label class="field c2"><span>Game</span><select class="inp" id="h-gameId" data-h="gameId">${gOpts}</select></label>
+      ${f('stakes', 'Stakes', 'c2', 'placeholder="1/2"')}
+      ${f('villain', 'Villain', 'c3 wide', 'placeholder="Ben, CO, loose-aggressive"')}
+      ${f('stack', 'Effective stack', 'c3', 'placeholder="220 (110bb)"')}
+    </div>
+    <div class="streets">${t('pre', 'Preflop')}${t('flop', 'Flop')}${t('turn', 'Turn')}${t('river', 'River &amp; showdown')}</div>
+    <div class="hand-form">
+      ${f('result', 'Result (+ won, − lost)', 'c2', 'type="number" inputmode="decimal" step="any" placeholder="-150"')}
+      ${f('tags', 'Tags', 'c2', 'placeholder="bluff-catch, 3-bet pot"')}
+      <label class="field c2"><span>Status</span><select class="inp" id="h-status" data-h="status"><option value="review" ${h.status === 'review' ? 'selected' : ''}>To review</option><option value="done" ${h.status === 'done' ? 'selected' : ''}>Reviewed</option></select></label>
+      <label class="field c6"><span>Review notes &amp; lesson</span><textarea class="inp" id="h-lesson" data-h="lesson" rows="3" placeholder="What would you do differently? What did villain's line mean?">${esc(h.lesson)}</textarea></label>
+    </div>
+    <p class="hint" style="margin:0">Type cards like <span class="num">AhKs</span> or <span class="num">Td 9d</span>. s = spades, h = hearts, d = diamonds, c = clubs.</p>
+  </div>`;
+}
+
+/* ---------- STATS view ---------- */
+function hoursOf(g) {
+  if (!g.start || !g.end) return null;
+  const [sh, sm] = g.start.split(':').map(Number), [eh, em] = g.end.split(':').map(Number);
+  let m = (eh * 60 + em) - (sh * 60 + sm); if (m <= 0) m += 24 * 60;
+  return Math.round(m / 6) / 10;
+}
+const hrsFmt = h => h == null ? '—' : (h % 1 ? h.toFixed(1) : h) + 'h';
+function statsData() {
+  const oldestFirst = sortedGames().slice().reverse();
+  const counted = [], skipped = [], players = {};
+  oldestFirst.forEach(g => {
+    const c = calc(g);
+    if (!c.balanced) { skipped.push({g, c}); return; }
+    const hrs = hoursOf(g);
+    counted.push({g, c, hrs});
+    c.people.forEach(p => {
+      const k = p.name.trim().toLowerCase(); if (!k) return;
+      (players[k] = players[k] || {key: k, name: p.name.trim(), rows: []}).rows.push({gid: g.id, date: g.date, gname: g.name, net: p.net, bi: p.bi, ins: p.ins, hrs});
+    });
+  });
+  Object.values(players).forEach(P => {
+    const r = P.rows, nets = r.map(x => x.net);
+    const timed = r.filter(x => x.hrs != null);
+    const th = timed.reduce((s, x) => s + x.hrs, 0);
+    Object.assign(P, {
+      n: r.length, net: sum(nets), wins: nets.filter(x => x > 0).length, bi: sum(r.map(x => x.bi)), ins: sum(r.map(x => x.ins)),
+      best: Math.max(...nets), worst: Math.min(...nets), hours: th, perHour: th > 0 ? r2(sum(timed.map(x => x.net)) / th) : null
+    });
+    P.avg = r2(P.net / P.n);
+  });
+  return {counted, skipped, players};
+}
+function renderStats() {
+  if (!ui.loaded.games) return `<div class="panel empty-state"><p>Loading your sessions…</p></div>`;
+  const S = statsData();
+  const cur = {currency: (sortedGames()[0] || {}).currency || '$'};
+  const list = Object.values(S.players).sort((a, b) => b.net - a.net);
+  if (!S.counted.length) return `<div class="panel empty-state"><h2>No finished sessions yet</h2>
+    <p>Stats count a game once every cash-out is entered and the bank balances.${S.skipped.length ? ` You have ${S.skipped.length} game${S.skipped.length > 1 ? 's' : ''} that ${S.skipped.length > 1 ? "don't" : "doesn't"} balance yet.` : ''}</p>
+    <button class="btn primary" data-act="tab" data-v="bank">Go to the bank</button></div>`;
+  if (!ui.statPlayer || !S.players[ui.statPlayer]) ui.statPlayer = [...list].sort((a, b) => b.n - a.n)[0].key;
+  const P = S.players[ui.statPlayer];
+  const totalIn = sum(S.counted.map(x => x.c.totalIn));
+  const totalHrs = S.counted.reduce((s, x) => s + (x.hrs || 0), 0);
+  const tile = (k, v, c, hero) => `<div class="tile${hero ? ' hero' : ''}"><span class="k">${k}</span><span class="v ${c || ''}">${v}</span></div>`;
+
+  const playerPanel = `<div class="panel stack">
+    <div class="section-h">
+      <label class="row" for="sp-pick" style="gap:8px"><span class="label">Stats for</span>
+        <select class="inp" id="sp-pick" data-sp="1">${[...list].sort((a, b) => a.name.localeCompare(b.name)).map(x => `<option value="${esc(x.key)}" ${x.key === P.key ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>
+      <span class="hint">${P.n} session${P.n > 1 ? 's' : ''} · first ${esc(niceDate(P.rows[0].date))}</span>
+    </div>
+    <div class="tiles">
+      ${tile('Lifetime result', signed(cur, P.net), cls(P.net), true)}
+      ${tile('Sessions', P.n)}
+      ${tile('Winning sessions', `${P.wins} <span style="font-size:13px;color:var(--ink-3)">(${Math.round(P.wins / P.n * 100)}%)</span>`)}
+      ${tile('Average per session', signed(cur, P.avg), cls(P.avg))}
+      ${tile('Per hour', P.perHour == null ? '—' : signed(cur, P.perHour), P.perHour == null ? 'zero' : cls(P.perHour))}
+      ${tile('Hours played', P.hours ? hrsFmt(Math.round(P.hours * 10) / 10) : '—')}
+      ${tile('Best session', signed(cur, P.best), cls(P.best))}
+      ${tile('Worst session', signed(cur, P.worst), cls(P.worst))}
+      ${tile('Total bought in', money(cur, P.bi))}
+      ${tile('Insurance net', signed(cur, P.ins), cls(P.ins))}
+    </div>
+    <div class="stack" style="gap:6px">
+      <span class="label">Running total, ${esc(P.name)}</span>
+      <div class="chart-box" id="chart" role="img" aria-label="Running total of ${esc(P.name)}'s results by session, ending at ${esc(signed(cur, P.net))}"></div>
+    </div>
+  </div>`;
+
+  const board = `<div class="panel stack">
+    <div class="section-h"><h3>Leaderboard</h3><span class="hint">All players, all finished sessions. Tap a row to see that player.</span></div>
+    <div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th>Player</th><th class="r">Sessions</th><th class="r">Won</th><th class="r">Bought in</th><th class="r">Avg</th><th class="r">Per hour</th><th class="r">Result</th></tr></thead>
+      <tbody>${list.map(x => `<tr class="click" data-act="stat-player" data-v="${esc(x.key)}" aria-current="${x.key === P.key}">
+        <td><b>${esc(x.name)}</b></td><td class="r">${x.n}</td><td class="r">${Math.round(x.wins / x.n * 100)}%</td><td class="r">${money(cur, x.bi)}</td>
+        <td class="r ${cls(x.avg)}">${signed(cur, x.avg)}</td><td class="r ${x.perHour == null ? 'zero' : cls(x.perHour)}">${x.perHour == null ? '—' : signed(cur, x.perHour)}</td>
+        <td class="r ${cls(x.net)}" style="font-weight:600">${signed(cur, x.net)}</td></tr>`).join('')}</tbody>
+    </table></div>
+  </div>`;
+
+  const newestFirst = [...S.counted].reverse();
+  const log = `<div class="panel stack">
+    <div class="section-h"><h3>Session log</h3><span class="hint num">${S.counted.length} sessions · ${money(cur, totalIn)} bought in${totalHrs ? ' · ' + hrsFmt(Math.round(totalHrs * 10) / 10) + ' played' : ''}</span></div>
+    <div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th>Date</th><th>Game</th><th class="r">Players</th><th class="r">Money in</th><th class="r">Length</th><th>Top winner</th><th class="r">${esc(P.name)}</th></tr></thead>
+      <tbody>${newestFirst.map(({g, c, hrs}) => {
+        const top = [...c.people].sort((a, b) => b.net - a.net)[0];
+        const mine = c.people.find(p => p.name.trim().toLowerCase() === P.key);
+        return `<tr class="click" data-act="open-game" data-id="${g.id}">
+          <td style="white-space:nowrap">${esc(niceDate(g.date))}</td><td>${esc(g.name)}</td><td class="r">${c.people.length}</td><td class="r">${money(g, c.totalIn)}</td>
+          <td class="r">${hrsFmt(hrs)}</td><td>${top && top.net > 0 ? `${esc(top.name)} <span class="num pos">${signed(g, top.net)}</span>` : '—'}</td>
+          <td class="r ${mine ? cls(mine.net) : 'zero'}">${mine ? signed(g, mine.net) : 'didn’t play'}</td></tr>`;
+      }).join('')}
+      ${S.skipped.slice().reverse().map(({g}) => `<tr class="click" data-act="open-game" data-id="${g.id}">
+          <td style="white-space:nowrap">${esc(niceDate(g.date))}</td><td>${esc(g.name)}</td><td class="r">${g.players.length}</td><td class="r">—</td><td class="r">${hrsFmt(hoursOf(g))}</td>
+          <td colspan="2"><span class="pill warn">Not counted: doesn't balance yet</span></td></tr>`).join('')}
+      </tbody>
+    </table></div>
+  </div>`;
+  ui.chartData = {P, cur};
+  return `<div class="stack">${playerPanel}${board}${log}</div>`;
+}
+
+function niceTicks(min, max, n) {
+  if (min === max) { min -= 1; max += 1; }
+  const raw = (max - min) / n, mag = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / mag;
+  const step = (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * mag;
+  const out = []; for (let v = Math.floor(min / step) * step; v <= Math.ceil(max / step) * step + step / 2; v += step) out.push(Math.round(v * 100) / 100);
+  return out;
+}
+function drawChart() {
+  const box = document.getElementById('chart'); if (!box || !ui.chartData) return;
+  const {P, cur} = ui.chartData;
+  let run = 0; const pts = [{label: 'Start', total: 0}].concat(P.rows.map(r => { run = r2(run + r.net); return {label: niceDate(r.date), gname: r.gname, net: r.net, total: run}; }));
+  const W = Math.max(280, box.clientWidth), H = 240, m = {l: 58, r: 16, t: 16, b: 28};
+  const ticks = niceTicks(Math.min(0, ...pts.map(p => p.total)), Math.max(0, ...pts.map(p => p.total)), 4);
+  const y0 = ticks[0], y1 = ticks[ticks.length - 1];
+  const X = i => m.l + (pts.length === 1 ? 0 : i * (W - m.l - m.r) / (pts.length - 1));
+  const Y = v => m.t + (y1 - v) / (y1 - y0) * (H - m.t - m.b);
+  const short = v => { const a = Math.abs(v); return (v < 0 ? '−' : '') + (cur.currency || '$') + (a >= 1000 ? (a / 1000).toFixed(a % 1000 ? 1 : 0) + 'k' : a); };
+  const line = pts.map((p, i) => (i ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(p.total).toFixed(1)).join(' ');
+  const area = line + ` L${X(pts.length - 1).toFixed(1)} ${Y(0).toFixed(1)} L${X(0).toFixed(1)} ${Y(0).toFixed(1)} Z`;
+  const every = Math.max(1, Math.ceil(pts.length / Math.max(2, Math.floor((W - m.l) / 90))));
+  const xl = pts.map((p, i) => (i % every === 0 || i === pts.length - 1) && !(i !== pts.length - 1 && pts.length - 1 - i < every) ? `<text class="ax" x="${X(i)}" y="${H - 8}" text-anchor="${i === 0 ? 'start' : i === pts.length - 1 ? 'end' : 'middle'}">${esc(p.label)}</text>` : '').join('');
+  const last = pts[pts.length - 1];
+  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-hidden="true">
+    ${ticks.map(t => `<line class="${t === 0 ? 'zero' : 'grid'}" x1="${m.l}" x2="${W - m.r}" y1="${Y(t)}" y2="${Y(t)}"/><text class="ax" x="${m.l - 8}" y="${Y(t) + 4}" text-anchor="end">${short(t)}</text>`).join('')}
+    <path class="ar" d="${area}"/>
+    <path class="ln" d="${line}"/>
+    <circle class="dot" cx="${X(pts.length - 1)}" cy="${Y(last.total)}" r="5"/>
+    ${xl}
+    <line class="cross" id="cross" x1="0" x2="0" y1="${m.t}" y2="${H - m.b}" visibility="hidden"/>
+    <circle class="dot" id="hov" r="5" visibility="hidden"/>
+    <rect x="${m.l}" y="0" width="${W - m.l - m.r}" height="${H}" fill="transparent" id="hit"/>
+  </svg><div class="tip" id="tip" hidden></div>`;
+  const hit = box.querySelector('#hit'), tip = box.querySelector('#tip'), cross = box.querySelector('#cross'), hov = box.querySelector('#hov');
+  const show = ev => {
+    const rect = box.getBoundingClientRect(); const x = ev.clientX - rect.left;
+    let i = pts.length === 1 ? 0 : Math.round((x - m.l) / ((W - m.l - m.r) / (pts.length - 1)));
+    i = Math.max(0, Math.min(pts.length - 1, i)); const p = pts[i];
+    cross.setAttribute('x1', X(i)); cross.setAttribute('x2', X(i)); cross.setAttribute('visibility', 'visible');
+    hov.setAttribute('cx', X(i)); hov.setAttribute('cy', Y(p.total)); hov.setAttribute('visibility', 'visible');
+    tip.innerHTML = i === 0 ? 'Start' : `${esc(p.label)} · ${esc(p.gname || '')}<br>Session <b>${esc(signed(cur, p.net))}</b> · Total <b>${esc(signed(cur, p.total))}</b>`;
+    tip.hidden = false; tip.style.left = Math.min(Math.max(X(i), 90), W - 90) + 'px'; tip.style.top = Y(p.total) + 'px';
+  };
+  const hide = () => { tip.hidden = true; cross.setAttribute('visibility', 'hidden'); hov.setAttribute('visibility', 'hidden'); };
+  hit.addEventListener('pointermove', show); hit.addEventListener('pointerdown', show); hit.addEventListener('pointerleave', hide);
+}
+let resizeT; window.addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout(() => { if (ui.tab === 'stats') drawChart(); }, 120); });
+document.addEventListener('change', e => { if (e.target.dataset.sp) { ui.statPlayer = e.target.value; try { localStorage.setItem('hgb-me', ui.statPlayer); } catch (err) {} schedule(); } });
+
+/* ---------- events ---------- */
+let confirmTimer;
+function arm(key) { ui.confirm = key; clearTimeout(confirmTimer); confirmTimer = setTimeout(() => { ui.confirm = null; schedule(); }, 4000); schedule(); }
+
+function addPlayer(name) {
+  name = (name || '').trim(); if (!name) return;
+  mutateGame(g => g.players.push({id: uid('p'), name, buyins: [+g.defaultBuyin || 0].filter(x => x > 0), cashout: null}));
+  toast(`${name} added with a buy-in`);
+}
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const act = b.dataset.act, id = b.dataset.id;
+  const g = curGame();
+  switch (act) {
+    case 'tab': ui.tab = b.dataset.v; try { localStorage.setItem('hgb-tab', ui.tab); } catch (err) {} schedule(); break;
+    case 'export': exportBackup(); break;
+    case 'import': document.getElementById('import-file').click(); break;
+    case 'undo':if (toastUndo) { toastUndo(); toastUndo = null; $('#toast').hidden = true; } break;
+    case 'new-game': newGame(); break;
+    case 'pick-game': ui.gameId = id; ui.copyText = null; ui.insDraft = null; schedule(); break;
+    case 'toggle-closed': mutateGame(x => { x.status = x.status === 'closed' ? 'open' : 'closed'; }); break;
+    case 'del-game':
+      if (ui.confirm !== 'game:' + g.id) return arm('game:' + g.id);
+      { const gone = clone(g); games = games.filter(x => x.id !== g.id); Store.remove('games', g.id); ui.gameId = null; ui.confirm = null; schedule();
+        toast(`Deleted ${gone.name}`, () => { games = [gone, ...games]; ui.gameId = gone.id; Store.save('games', gone); schedule(); }); }
+      break;
+    case 'add-player': { const el = $('#add-player'); addPlayer(el.value); el.value = ''; setTimeout(() => { const n = $('#add-player'); if (n) n.focus(); }, 20); break; }
+    case 'add-regular': addPlayer(b.dataset.name); break;
+    case 'rm-player':
+      if (ui.confirm !== 'player:' + id) return arm('player:' + id);
+      { const idx = g.players.findIndex(p => p.id === id); const gone = clone(g.players[idx]); ui.confirm = null;
+        mutateGame(x => { x.players = x.players.filter(p => p.id !== id); });
+        toast(`Removed ${gone.name || 'player'}`, () => mutateGame(x => { x.players.splice(idx, 0, gone); })); }
+      break;
+    case 'buy': { const amt = +g.defaultBuyin || 0; if (!amt) return toast('Set a standard buy-in first.');
+      const p = g.players.find(p => p.id === id);
+      mutateGame(x => x.players.find(p => p.id === id).buyins.push(amt));
+      toast(`${p.name || 'Player'} bought in ${money(g, amt)}`, () => mutateGame(x => { const bs = x.players.find(p => p.id === id).buyins; bs.splice(bs.lastIndexOf(amt), 1); }));
+      break; }
+    case 'buy-custom': { const el = document.getElementById('cb-' + id); const amt = r2(el && el.value); if (!(amt > 0)) return toast('Enter a buy-in amount above 0.');
+      mutateGame(x => x.players.find(p => p.id === id).buyins.push(amt)); el.value = ''; break; }
+    case 'rm-buy': { const i = +b.dataset.i; const amt = g.players.find(p => p.id === id).buyins[i];
+      mutateGame(x => x.players.find(p => p.id === id).buyins.splice(i, 1));
+      toast(`Removed ${money(g, amt)} buy-in`, () => mutateGame(x => x.players.find(p => p.id === id).buyins.splice(i, 0, amt)));
+      break; }
+    case 'ins-new': ui.insDraft = {gameId: g.id, buyer: g.players[0] && g.players[0].id, insurer: 'house', premium: '', payout: '', note: '', inChips: false}; schedule(); break;
+    case 'ins-cancel': ui.insDraft = null; schedule(); break;
+    case 'ins-save': { const d = ui.insDraft;
+      if (!(+d.premium > 0)) return toast('Enter the premium the buyer paid.');
+      if (!(+d.payout > 0)) return toast('Enter the payout if the buyer loses.');
+      if (d.buyer === d.insurer) return toast('The buyer and insurer must be different.');
+      mutateGame(x => { x.insurance = x.insurance || []; x.insurance.push({id: uid('i'), buyer: d.buyer, insurer: d.insurer, premium: r2(d.premium), payout: r2(d.payout), note: d.note, inChips: !!d.inChips, outcome: 'pending'}); });
+      ui.insDraft = null; break; }
+    case 'ins-out': mutateGame(x => { x.insurance.find(i => i.id === id).outcome = b.dataset.v; }); break;
+    case 'ins-rm': { const idx = g.insurance.findIndex(i => i.id === id); const gone = clone(g.insurance[idx]);
+      mutateGame(x => { x.insurance.splice(idx, 1); });
+      toast('Removed insurance', () => mutateGame(x => { x.insurance.splice(idx, 0, gone); })); break; }
+    case 'copy': { const txt = summaryText(g); ui.copyText = txt;
+      const done = ok => { toast(ok ? 'Summary copied' : 'Select the text below and copy it'); schedule(); if (!ok) setTimeout(() => { const c = $('#copybox'); if (c) { c.focus(); c.select(); } }, 40); };
+      try { navigator.clipboard.writeText(txt).then(() => done(true), () => done(false)); } catch (err) { done(false); }
+      break; }
+    /* stats */
+    case 'stat-player': ui.statPlayer = b.dataset.v; try { localStorage.setItem('hgb-me', ui.statPlayer); } catch (err) {} schedule(); window.scrollTo({top: 0, behavior: 'smooth'}); break;
+    case 'open-game': ui.tab = 'bank'; ui.gameId = id; ui.copyText = null; ui.insDraft = null; try { localStorage.setItem('hgb-tab', 'bank'); } catch (err) {} schedule(); break;
+    /* hands */
+    case 'new-hand': ui.draft = blankHand(); ui.handId = null; schedule(); setTimeout(() => { const el = $('#h-cards'); if (el) el.focus(); }, 30); break;
+    case 'pick-hand': { const h = hands.find(x => x.id === id); if (h) { ui.draft = clone(h); ui.handId = id; ui.confirm = null; schedule(); } break; }
+    case 'filter': ui.filter = b.dataset.v; schedule(); break;
+    case 'save-hand': { const h = clone(ui.draft);
+      if (!h.cards && !h.title && !h.pre) return toast('Add at least your cards, a title, or the preflop action.');
+      if (!h.id) h.id = uid('h');
+      h.result = h.result === '' || h.result == null ? '' : r2(h.result);
+      hands = hands.filter(x => x.id !== h.id).concat([h]); ui.handId = h.id; ui.draft = clone(h);
+      Store.save('hands', h); toast('Hand saved'); schedule(); break; }
+    case 'del-hand':
+      if (ui.confirm !== 'hand:' + ui.draft.id) return arm('hand:' + ui.draft.id);
+      { const gone = clone(hands.find(x => x.id === ui.draft.id) || ui.draft); hands = hands.filter(x => x.id !== gone.id); Store.remove('hands', gone.id);
+        ui.draft = null; ui.handId = null; ui.confirm = null; schedule();
+        toast('Hand deleted', () => { hands = hands.concat([gone]); ui.handId = gone.id; ui.draft = clone(gone); Store.save('hands', gone); schedule(); }); }
+      break;
+  }
+});
+
+document.addEventListener('change', e => {
+  const el = e.target;
+  const k = el.dataset.ch; if (!k) return;
+  const id = el.dataset.id, v = el.type === 'checkbox' ? el.checked : el.value;
+  if (k.startsWith('i-')) { const map = {'i-buyer': 'buyer', 'i-insurer': 'insurer', 'i-prem': 'premium', 'i-pay': 'payout', 'i-note': 'note', 'i-chips': 'inChips'}; ui.insDraft[map[k]] = v; return; }
+  mutateGame(g => {
+    if (k === 'g-name') g.name = v.trim() || 'Game night';
+    if (k === 'g-date') g.date = v;
+    if (k === 'g-buyin') g.defaultBuyin = r2(v);
+    if (k === 'g-cv') g.chipValue = +v > 0 ? +v : 1;
+    if (k === 'g-cur') g.currency = v.trim() || '$';
+    if (k === 'g-start') g.start = v;
+    if (k === 'g-end') g.end = v;
+    if (k === 'p-name') g.players.find(p => p.id === id).name = v.trim();
+    if (k === 'p-co') g.players.find(p => p.id === id).cashout = v === '' ? null : Math.max(0, +v);
+  });
+});
+
+document.addEventListener('input', e => {
+  const el = e.target;
+  if (el.dataset.in === 'q') { ui.q = el.value; schedule(); return; }
+  if (el.dataset.ch && el.dataset.ch.startsWith('i-') && ui.insDraft) { const map = {'i-prem': 'premium', 'i-pay': 'payout', 'i-note': 'note'}; if (map[el.dataset.ch]) ui.insDraft[map[el.dataset.ch]] = el.value; }
+  const h = el.dataset.h; if (!h || !ui.draft) return;
+  ui.draft[h] = el.value;
+  if (h === 'cards') $('#pv-cards').innerHTML = cardsHtml(el.value, true, 2);
+  if (h === 'board') $('#pv-board').innerHTML = cardsHtml(el.value, true, 5);
+});
+document.addEventListener('change', e => { const h = e.target.dataset.h; if (h && ui.draft) ui.draft[h] = e.target.value; });
+
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Enter') return;
+  const el = e.target; const a = el.dataset && el.dataset.enter; if (!a) return;
+  e.preventDefault();
+  if (a === 'add-player') { addPlayer(el.value); el.value = ''; }
+  if (a === 'buy-custom') { const btn = document.querySelector(`[data-act="buy-custom"][data-id="${el.dataset.id}"]`); if (btn) btn.click(); }
+});
+
+/* ---------- boot ---------- */
+render();
+Store.init().then(() => {
+  Store.subscribe('games', list => { games = list.map(g => Object.assign({players: [], insurance: []}, g)); ui.loaded.games = true; schedule(); });
+  Store.subscribe('hands', list => { hands = list; ui.loaded.hands = true;
+    if (ui.handId && ui.draft && ui.draft.id) { /* keep the open draft; user saves explicitly */ }
+    schedule(); });
+});
+})();
+</script>
+</body>
+</html>
