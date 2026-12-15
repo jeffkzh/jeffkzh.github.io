@@ -1,0 +1,784 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Split the bill</title>
+<meta name="description" content="Snap the receipt, send the link on WhatsApp, everyone ticks what they had and confirms, then pays you by DuitNow QR.">
+<meta property="og:title" content="Split the bill">
+<meta property="og:description" content="Tick what you had, confirm, and see what you owe.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="tokens.css">
+<style>
+/* =====================================================================
+   Components. Every visual value comes from tokens.css.
+   Allowed literals: 0, 1, auto, keywords, % layout widths, fr/minmax
+   layout fractions, and media-query breakpoints (CSS can't read
+   variables inside @media conditions).
+   ===================================================================== */
+
+/* ---------- base ---------- */
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{margin:0;background:var(--color-bg);color:var(--color-text);font:var(--weight-regular) var(--text-base)/var(--leading-body) var(--font-sans);overflow-x:clip;-webkit-tap-highlight-color:transparent}
+h1,h2,.display{font-stretch:var(--font-stretch-display);font-weight:var(--weight-black);line-height:var(--leading-tight);margin:0}
+h2{font-size:var(--text-lg)}
+p{margin:0 0 var(--space-3)}
+code{font-family:var(--font-mono);font-size:var(--text-sm)}
+b{font-weight:var(--weight-bold)}
+small,.muted{color:var(--color-text-muted)}
+.wrap{max-width:var(--content-max);margin-inline:auto;padding-inline:max(var(--gutter),env(safe-area-inset-left)) max(var(--gutter),env(safe-area-inset-right))}
+.row{display:flex;flex-wrap:wrap;gap:var(--space-2);align-items:center}
+.stack{display:grid;gap:var(--space-3)}
+.band{border-top:var(--border-hair) solid var(--color-border);padding-block:var(--space-5)}
+[hidden]{display:none!important}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+:focus-visible{outline:var(--focus-width) solid var(--color-focus);outline-offset:var(--focus-offset)}
+
+/* ---------- controls ---------- */
+button,.btn,input,select,textarea{font:inherit;color:inherit}
+button,.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2);position:relative;
+  min-height:var(--tap-min);min-width:var(--tap-min);padding:0 var(--space-4);
+  border:var(--border-strong) solid var(--color-border-strong);border-radius:var(--radius-none);
+  background:var(--color-bg);color:var(--color-text);font-weight:var(--weight-medium);text-decoration:none;
+  cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none;
+  transition:transform var(--dur-spring) var(--ease-spring),background-color var(--dur-fade) var(--ease-linear),border-color var(--dur-fade) var(--ease-linear),color var(--dur-fade) var(--ease-linear),opacity var(--dur-fade) var(--ease-linear);
+}
+/* instant press, springy release; a new press interrupts the release */
+button:active:not(:disabled),.btn:active{transform:scale(var(--press-scale));transition-duration:var(--dur-press)}
+@media (hover:hover){button:hover:not(:disabled),.btn:hover{background:var(--color-subtle)}}
+.pri{background:var(--color-accent)!important;border-color:var(--color-accent);color:var(--color-on-accent);--spinner-color:var(--color-on-accent)}
+.wa{background:var(--color-whatsapp)!important;border-color:var(--color-whatsapp);color:var(--color-on-whatsapp);--spinner-color:var(--color-on-whatsapp)}
+.sm{padding:0 var(--space-3);font-size:var(--text-sm);border-width:var(--border-hair)}
+.link{border:0;padding:0 var(--space-1);background:none!important;text-decoration:underline;font-weight:var(--weight-medium)}
+button:disabled{opacity:var(--opacity-disabled);cursor:default}
+/* busy: the control keeps its size, the label hides, a spinner shows */
+button[aria-busy=true]{opacity:1;color:transparent;cursor:progress}
+button[aria-busy=true]::after{content:"";position:absolute;inset:0;margin:auto;width:var(--spinner);height:var(--spinner);border:var(--border-strong) solid var(--spinner-color,var(--color-text));border-right-color:transparent;border-radius:var(--radius-round);animation:spin var(--dur-spin) linear infinite}
+@keyframes spin{to{transform:rotate(1turn)}}
+input,select,textarea{min-height:var(--tap-min);padding:var(--space-2) var(--space-3);font-size:var(--text-base);border:var(--border-hair) solid var(--color-border);border-radius:var(--radius-none);background:var(--color-bg);transition:border-color var(--dur-fade) var(--ease-linear)}
+input:focus,textarea:focus{border-color:var(--color-border-strong)}
+input:disabled{opacity:var(--opacity-disabled)}
+textarea{min-height:calc(var(--tap-min) * 2)}
+
+/* ---------- shared enter motion (interruptible: transitions from a start style) ---------- */
+.enter{transition:opacity var(--dur-spring-soft) var(--ease-spring-soft),transform var(--dur-spring-soft) var(--ease-spring-soft)}
+@starting-style{.enter{opacity:0;transform:translateY(var(--enter-shift))}}
+
+/* ---------- header & bars ---------- */
+.top{border-top:var(--border-heavy) solid var(--color-border-strong);border-bottom:var(--border-hair) solid var(--color-border);padding-top:env(safe-area-inset-top)}
+.top .wrap{display:flex;flex-wrap:wrap;gap:var(--space-3);align-items:center;justify-content:space-between;padding-block:var(--space-3)}
+.top h1{font-size:var(--text-title)}
+.top h1 a{display:inline-flex;align-items:center;min-height:var(--tap-min);color:inherit;text-decoration:none}
+.top h1 b{color:var(--color-accent);font-weight:inherit}
+.note-bar{background:var(--color-subtle);border-bottom:var(--border-hair) solid var(--color-border);font-size:var(--text-sm)}
+.note-bar .wrap{padding-block:var(--space-2)}
+.note-bar.err{background:var(--color-danger);color:var(--color-on-danger);border-color:var(--color-danger)}
+
+/* ---------- toast: elevation 2 ---------- */
+.toast{position:fixed;left:50%;bottom:calc(var(--space-5) + env(safe-area-inset-bottom));z-index:var(--elev-2-z);max-width:min(var(--toast-max),calc(100% - 2 * var(--gutter)));
+  padding:var(--space-3) var(--space-4);background:var(--color-surface-2);color:var(--color-text-inverse);font-weight:var(--weight-medium);box-shadow:var(--elev-2-shadow);
+  opacity:0;transform:translate(-50%,var(--enter-shift));pointer-events:none;visibility:hidden;
+  transition:opacity var(--dur-fade) var(--ease-linear),transform var(--dur-spring) var(--ease-spring),visibility 0s linear var(--dur-spring)}
+.toast.show{opacity:1;transform:translate(-50%,0);visibility:visible;transition-delay:0s}
+.toast.err{background:var(--color-danger);color:var(--color-on-danger)}
+
+/* ---------- sheet: elevation 3 ---------- */
+.sheet{position:fixed;inset:0;z-index:var(--elev-3-z);display:grid;justify-items:end;visibility:hidden;background:transparent;
+  transition:background-color var(--dur-fade) var(--ease-linear),visibility 0s linear var(--dur-spring-soft)}
+.sheet.open{visibility:visible;background:var(--color-scrim);transition-delay:0s}
+.sheet>div{width:min(var(--sheet-w),100%);height:100%;overflow:auto;overscroll-behavior:contain;background:var(--color-surface-3);box-shadow:var(--elev-3-shadow);
+  border-left:var(--border-rule) solid var(--color-border-strong);padding:calc(var(--space-5) + env(safe-area-inset-top)) var(--gutter) calc(var(--space-5) + env(safe-area-inset-bottom));
+  transform:translateX(100%);transition:transform var(--dur-spring-soft) var(--ease-spring-soft)}
+.sheet.open>div{transform:none}
+.sheet .head{display:flex;justify-content:space-between;align-items:center;margin-bottom:var(--space-3)}
+.sheet label{display:grid;gap:var(--space-1);font-size:var(--text-sm);color:var(--color-text-muted);font-weight:var(--weight-medium);margin-top:var(--space-4)}
+.sheet .hint{font-size:var(--text-sm);color:var(--color-text-muted);margin:var(--space-2) 0 0}
+
+/* ---------- states: loading, empty, error ---------- */
+.state{padding-block:var(--space-7);max-width:var(--form-max)}
+.state h2{margin-bottom:var(--space-2)}
+.empty{padding:var(--space-5) var(--space-1);color:var(--color-text-muted);border-bottom:var(--border-hair) solid var(--color-border)}
+.empty .row{margin-top:var(--space-3)}
+.sk{display:block;background:var(--color-skeleton);height:var(--skeleton-line);animation:pulse var(--dur-pulse) ease-in-out infinite alternate}
+.sk.title{height:var(--skeleton-title);width:60%}
+.sk.short{width:40%}
+.sk.num{height:var(--text-display);width:var(--qr-w-sm)}
+.sk.amt{width:var(--col-qty)}
+@keyframes pulse{from{opacity:var(--skeleton-dim)}to{opacity:1}}
+.progress{display:block;height:var(--progress-h);background:var(--color-skeleton);margin-top:var(--space-2);overflow:hidden}
+.progress i{display:block;height:100%;width:40%;background:var(--color-accent);animation:slide var(--dur-progress) infinite linear}
+@keyframes slide{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
+.status{min-height:var(--space-5);margin-block:var(--space-3);font-weight:var(--weight-medium)}
+.status.err{color:var(--color-danger)}
+
+/* ---------- home ---------- */
+.hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:var(--space-6);padding-block:var(--space-5);align-items:start}
+@media(max-width:820px){.hero{grid-template-columns:minmax(0,1fr)}}
+.drop{display:grid;grid-template-columns:auto minmax(0,1fr);gap:var(--space-4);align-items:center;padding:var(--space-5);cursor:pointer;touch-action:manipulation;
+  border:var(--border-strong) dashed var(--color-border-strong);background:var(--color-subtle);
+  transition:border-color var(--dur-fade) var(--ease-linear),transform var(--dur-spring) var(--ease-spring)}
+.drop:active{transform:scale(var(--press-scale));transition-duration:var(--dur-press)}
+.drop.over{border-color:var(--color-accent);border-style:solid}
+.drop svg{width:var(--icon-lg);height:var(--icon-lg)}
+.drop .paper{fill:var(--color-bg);stroke:var(--color-border-strong)}
+.drop .lines{stroke:var(--color-text-muted)}
+.drop .mark{stroke:var(--color-accent)}
+.drop strong{display:block;font-stretch:var(--font-stretch-display);font-size:var(--text-xl);font-weight:var(--weight-black)}
+.drop input{position:absolute;opacity:0;width:1px;height:1px}
+.prev{margin-top:var(--space-3);max-height:var(--preview-max-h);overflow:auto;border:var(--border-hair) solid var(--color-border)}
+.prev img{display:block;width:100%}
+details summary{display:flex;align-items:center;min-height:var(--tap-min);cursor:pointer;font-weight:var(--weight-medium)}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(var(--step-min),1fr));gap:var(--space-4);list-style:none;margin:var(--space-3) 0 0;padding:0;counter-reset:s}
+.steps li{border-top:var(--border-rule) solid var(--color-border-strong);padding-top:var(--space-2);counter-increment:s}
+.steps li::before{content:counter(s);display:block;font-stretch:var(--font-stretch-display);font-weight:var(--weight-black);font-size:var(--text-2xl);line-height:var(--leading-tight);color:var(--color-accent)}
+.bills{list-style:none;margin:var(--space-3) 0 0;padding:0;border-top:var(--border-strong) solid var(--color-border-strong)}
+.bills li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--space-2);align-items:center;border-bottom:var(--border-hair) solid var(--color-border);padding-block:var(--space-2)}
+.bills .open{display:block;text-align:left;border:0;padding:var(--space-1) 0;background:none!important}
+.bills .open b{display:block}
+.bills .open small{font-weight:var(--weight-regular)}
+.callout{margin-top:var(--space-4);padding:var(--space-4);background:var(--color-subtle);border-left:var(--border-indicator) solid var(--color-accent)}
+.callout .row{margin-top:var(--space-2)}
+
+/* ---------- bill header ---------- */
+.bhead{display:grid;grid-template-columns:auto minmax(0,1fr);gap:var(--space-2) var(--space-5);align-items:end;padding-block:var(--space-5) var(--space-4);border-bottom:var(--border-rule) solid var(--color-border-strong)}
+.bhead .display{grid-row:span 3}
+@media(max-width:600px){.bhead{grid-template-columns:minmax(0,1fr)}.bhead .display{grid-row:auto}}
+.display{font-size:var(--text-display);letter-spacing:var(--tracking-display);font-variant-numeric:tabular-nums}
+.display .unit{font-size:var(--text-display-unit);color:var(--color-text-muted);margin-right:var(--space-1);vertical-align:var(--display-unit-raise);letter-spacing:0}
+.btitle{width:100%;font-weight:var(--weight-black);font-stretch:var(--font-stretch-display);font-size:var(--text-lg);border:0;border-bottom:var(--border-hair) solid var(--color-border);padding-inline:0;background:none}
+.ftitle{font-size:var(--text-xl)}
+.pill{display:inline-flex;align-items:center;font-size:var(--text-xs);font-weight:var(--weight-bold);padding:var(--space-1) var(--space-3);border:var(--border-hair) solid currentColor;transition:color var(--dur-fade) var(--ease-linear)}
+.pill.ok{color:var(--color-success)}
+
+/* ---------- avatars ---------- */
+.dot{display:inline-grid;place-items:center;flex:none;width:var(--avatar-md);height:var(--avatar-md);border-radius:var(--radius-round);color:var(--color-on-person);font-size:var(--text-xs);font-weight:var(--weight-black);background:var(--person-0);
+  transition:transform var(--dur-spring) var(--ease-spring)}
+@starting-style{.dot{transform:scale(0)}}
+.dot[data-c="1"]{background:var(--person-1)}.dot[data-c="2"]{background:var(--person-2)}.dot[data-c="3"]{background:var(--person-3)}.dot[data-c="4"]{background:var(--person-4)}
+.dot[data-c="5"]{background:var(--person-5)}.dot[data-c="6"]{background:var(--person-6)}.dot[data-c="7"]{background:var(--person-7)}.dot[data-c="8"]{background:var(--person-8)}.dot[data-c="9"]{background:var(--person-9)}
+
+/* ---------- items ---------- */
+.ihead{display:flex;flex-wrap:wrap;gap:var(--space-3);justify-content:space-between;align-items:center;margin-bottom:var(--space-3)}
+.items{list-style:none;margin:0;padding:0;border-top:var(--border-strong) solid var(--color-border-strong)}
+.it{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--space-1) var(--space-4);align-items:center;min-height:var(--tap-min);padding:var(--space-3) var(--space-1);
+  border-bottom:var(--border-hair) solid var(--color-border);box-shadow:inset 0 0 0 var(--color-accent);
+  transition:box-shadow var(--dur-spring) var(--ease-spring),background-color var(--dur-fade) var(--ease-linear),padding var(--dur-spring) var(--ease-spring)}
+.it[data-act]{cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.it[data-act]:active{background:var(--color-subtle);transition-duration:var(--dur-press)}
+@media (hover:hover){.it[data-act]:hover{background:var(--color-subtle)}}
+.it.mine{box-shadow:inset var(--border-indicator) 0 0 var(--color-accent);padding-left:var(--space-4);background:var(--color-subtle)}
+.it .nm{font-weight:var(--weight-medium)}
+.it .amt{font-weight:var(--weight-black);font-stretch:var(--font-stretch-display);font-variant-numeric:tabular-nums;text-align:right}
+.it .who{display:flex;flex-wrap:wrap;gap:var(--space-1);align-items:center;min-height:var(--avatar-sm)}
+.it .who .dot{width:var(--avatar-sm);height:var(--avatar-sm)}
+.it .acts{display:flex;gap:var(--space-2);justify-content:flex-end}
+.it.un .who::before{content:"Nobody yet";color:var(--color-danger);font-size:var(--text-sm);font-weight:var(--weight-medium)}
+.it.sk-row{pointer-events:none}
+.each{font-size:var(--text-xs);color:var(--color-text-muted)}
+.ed{display:grid;grid-template-columns:minmax(0,1fr) var(--col-qty) var(--col-amount) var(--tap-min);gap:var(--space-2);padding-block:var(--space-2);border-bottom:var(--border-hair) solid var(--color-border)}
+.ed input{width:100%}
+.ed button{padding:0;border-width:var(--border-hair)}
+.ed.head{font-size:var(--text-xs);color:var(--color-text-muted);font-weight:var(--weight-medium)}
+.chips{display:flex;flex-wrap:wrap;gap:var(--space-2);margin-block:var(--space-2)}
+.chip{padding:0 var(--space-4) 0 var(--space-2);border-color:var(--color-border)}
+.chip.on{background:var(--color-selected-bg)!important;border-color:var(--color-selected-bg);color:var(--color-selected-text)}
+
+/* ---------- charges & totals ---------- */
+.charges{display:grid;grid-template-columns:repeat(auto-fit,minmax(var(--field-min),1fr));gap:var(--space-3);margin-top:var(--space-3)}
+.charges label{display:grid;gap:var(--space-1);font-size:var(--text-sm);color:var(--color-text-muted);font-weight:var(--weight-medium)}
+.charges label.ck{display:flex;align-items:center;gap:var(--space-3);min-height:var(--tap-min);color:var(--color-text);font-size:var(--text-base);cursor:pointer}
+.charges .ck input{width:var(--checkbox);height:var(--checkbox);min-height:0;accent-color:var(--color-accent)}
+.tot{display:grid;max-width:var(--form-max);margin-top:var(--space-4)}
+.tot div{display:flex;justify-content:space-between;padding-block:var(--space-2);border-bottom:var(--border-hair) solid var(--color-border);font-variant-numeric:tabular-nums}
+.tot div.t{border-top:var(--border-strong) solid var(--color-border-strong);border-bottom:0;font-weight:var(--weight-black);font-stretch:var(--font-stretch-display);font-size:var(--text-lg)}
+.banner{display:flex;flex-wrap:wrap;gap:var(--space-3);align-items:center;justify-content:space-between;margin-top:var(--space-3);padding:var(--space-3) var(--space-4);background:var(--color-subtle);border-left:var(--border-indicator) solid var(--color-danger)}
+.banner.good{border-left-color:var(--color-success)}
+
+/* ---------- people board ---------- */
+.board{list-style:none;margin:var(--space-3) 0 0;padding:0;border-top:var(--border-strong) solid var(--color-border-strong)}
+.board li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--space-2) var(--space-3);align-items:center;padding-block:var(--space-3);border-bottom:var(--border-hair) solid var(--color-border)}
+.board .nm{display:flex;gap:var(--space-3);align-items:center;font-weight:var(--weight-bold)}
+.board .st{font-size:var(--text-sm);font-weight:var(--weight-medium);transition:color var(--dur-fade) var(--ease-linear)}
+.board .st.ok{color:var(--color-success)}
+.board .st.wait{color:var(--color-text-muted)}
+.board .amt{font-weight:var(--weight-black);font-stretch:var(--font-stretch-display);font-size:var(--text-lg);font-variant-numeric:tabular-nums;text-align:right}
+.board .acts{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:var(--space-2)}
+.invite{display:grid;gap:var(--space-3);margin-top:var(--space-4);padding:var(--space-4);background:var(--color-subtle)}
+.invite input{width:100%;font-size:var(--text-sm)}
+.addform{display:flex;gap:var(--space-2);max-width:var(--form-max);margin-top:var(--space-4)}
+.addform input{flex:1}
+
+/* ---------- payment ---------- */
+.qr{width:var(--qr-w);max-width:100%;padding:var(--space-2);background:var(--color-qr-surface);border:var(--border-hair) solid var(--color-border)}
+.qr.small{width:var(--qr-w-sm)}
+.qr img{display:block;width:100%}
+.pay{display:flex;flex-wrap:wrap;gap:var(--space-4);align-items:flex-start;margin-top:var(--space-3)}
+
+/* ---------- friend views ---------- */
+.final{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--space-5);padding-block:var(--space-5)}
+@media(max-width:760px){.final{grid-template-columns:minmax(0,1fr)}}
+.owe .lead{margin:0}
+.lines{list-style:none;margin:var(--space-3) 0 0;padding:0;font-size:var(--text-sm);border-top:var(--border-strong) solid var(--color-border-strong)}
+.lines li{display:flex;justify-content:space-between;gap:var(--space-3);padding-block:var(--space-2);border-bottom:var(--border-hair) solid var(--color-border)}
+.lines li span:last-child{font-variant-numeric:tabular-nums}
+.names{display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--card-min),1fr));gap:var(--space-3);margin-top:var(--space-3)}
+.names button{justify-content:flex-start;min-height:calc(var(--tap-min) + var(--space-3))}
+.section-gap{margin-top:var(--space-5)}
+/* elevation 1: sticky share bar */
+.dock{position:sticky;bottom:0;z-index:var(--elev-1-z);background:var(--color-surface-1);box-shadow:var(--elev-1-shadow);border-top:var(--border-rule) solid var(--color-border-strong);padding-bottom:env(safe-area-inset-bottom)}
+.dock .wrap{display:flex;flex-wrap:wrap;gap:var(--space-3);align-items:center;justify-content:space-between;padding-block:var(--space-3)}
+.dock .label{font-size:var(--text-sm)}
+.dock .display{font-size:var(--text-2xl)}
+
+/* reduced motion: loops stop too (durations are already zero via tokens) */
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important}}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <h1><a href="./" data-act="home">Split&nbsp;<b>the bill</b></a></h1>
+  <button data-act="settings">Settings</button>
+</div></header>
+<div class="note-bar" id="demo" hidden><div class="wrap">Demo mode: bills are kept in this browser only. Add your Supabase details to <code>config.js</code> to send real links to friends.</div></div>
+
+<main id="app"><section class="wrap state" aria-busy="true"><span class="sk title"></span></section></main>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<div class="sheet" id="sheet" aria-hidden="true"><div role="dialog" aria-modal="true" aria-labelledby="setTitle">
+  <div class="head"><h2 id="setTitle">Settings</h2><button data-act="closeset">Close</button></div>
+  <p class="banner" id="setMsg" hidden></p>
+  <form id="setForm">
+    <label>Your name (shown as the person who paid)<input id="sName" maxlength="40" autocomplete="name"></label>
+    <label>Default currency<input id="sCur" maxlength="5"></label>
+    <label>Your DuitNow QR (screenshot from your bank or e-wallet app)<input type="file" id="sQr" accept="image/*"></label>
+    <div id="sQrPrev"></div>
+    <label>Payment note shown to friends (optional)<textarea id="sNote" maxlength="200" placeholder="e.g. DuitNow 012-345 6789 or Maybank 1234 5678 9012"></textarea></label>
+    <label id="sKeyWrap">Scan passcode (the SCAN_KEY you set in Supabase)<input id="sKey" type="password" autocomplete="off"></label>
+    <p class="hint" id="sKeyNote">Without the passcode, receipts are read by basic on-device OCR, which is slower and less accurate.</p>
+    <div class="row section-gap"><button class="pri" id="sSave">Save</button></div>
+  </form>
+</div></div>
+
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/morphdom@2.7.4/dist/morphdom-umd.min.js"></script>
+<script>
+{
+/* ======================= basics ======================= */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const uid=()=>Math.random().toString(36).slice(2,9);
+const uuid=()=>(crypto.randomUUID?crypto.randomUUID():'10000000-1000-4000-8000-100000000000'.replace(/[018]/g,c=>(c^Math.random()*16>>c/4).toString(16)));
+const r2=n=>Math.round((+n||0)*100)/100;
+const num=v=>{const n=parseFloat(String(v??'').replace(/,/g,''));return isFinite(n)?n:0};
+const PERSON_HUES=10; // matches --person-0..9 in tokens.css
+const UUIDRE=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const token=name=>getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const scripts={};function loadScript(src){return scripts[src]=scripts[src]||new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>{delete scripts[src];no(new Error('load_failed'))};document.head.appendChild(s)})}
+let toastT;function flash(t,err){const f=$('#toast');f.textContent=t;f.classList.toggle('err',!!err);f.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>f.classList.remove('show'),3200)}
+
+const CFG=window.SPLIT_CONFIG||{};
+const LIVE=!!(CFG.supabaseUrl&&CFG.supabaseKey);
+const SCAN_URL=CFG.scanUrl||(LIVE?CFG.supabaseUrl.replace(/\/$/,'')+'/functions/v1/scan-receipt':'');
+$('#demo').hidden=LIVE;
+
+let owner=LS.get('split.owner',{}),toks=LS.get('split.tok',{}),settings=LS.get('split.settings',{currency:'RM'}),mine=LS.get('split.mine',[]);
+const saveLocal=()=>{LS.set('split.owner',owner);LS.set('split.tok',toks);LS.set('split.settings',settings);LS.set('split.mine',mine.slice(0,40))};
+
+/* ======================= backend ======================= */
+let sb=null;
+async function rpc(fn,args){
+  if(!sb){await loadScript('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js');sb=window.supabase.createClient(CFG.supabaseUrl,CFG.supabaseKey,{auth:{persistSession:false}})}
+  const{data,error}=await sb.rpc(fn,args);if(error)throw new Error(error.message||'error');return data;
+}
+// demo backend: same functions and rules, kept in localStorage
+const D={load:()=>LS.get('split.demo',{bills:{}}),save:d=>LS.set('split.demo',d)};
+const tok=()=>uuid().replace(/-/g,'')+uuid().replace(/-/g,'');
+const sig=items=>JSON.stringify((items||[]).map(i=>[i.id,i.price]));
+const pub=(b,key)=>({id:b.id,status:b.status,updated_at:b.updated_at,data:b.data,is_owner:!!key&&key===b.owner_key,
+  people:b.people.slice().sort((x,y)=>x.sort-y.sort).map(p=>({id:p.id,name:p.name,picks:p.picks,confirmed:p.confirmed,paid:p.paid,claimed:!!p.claim_token,updated_at:p.updated_at}))});
+function demo(fn,a){
+  const d=D.load(),now=new Date().toISOString(),b=a.p_id&&d.bills[a.p_id];const err=m=>{throw new Error(m)};
+  const touch=()=>{b.updated_at=now;D.save(d)};
+  switch(fn){
+    case 'create_bill':{const id=uuid(),k=tok();d.bills[id]={id,owner_key:k,status:'picking',updated_at:now,data:a.p_data,people:(a.p_names||[]).map((n,i)=>({id:uuid(),name:n,picks:[],confirmed:false,paid:false,claim_token:null,sort:i,updated_at:now}))};D.save(d);return{id,owner_key:k}}
+    case 'get_bill':return b?pub(b,a.p_key):null;
+    case 'update_bill':{if(!b||b.owner_key!==a.p_key)err('not_owner');if(a.p_data){if(sig(b.data.items)!==sig(a.p_data.items))b.people.forEach(p=>p.confirmed=false);b.data=a.p_data}if(a.p_status)b.status=a.p_status;touch();return pub(b,a.p_key)}
+    case 'remove_person':{if(!b||b.owner_key!==a.p_key)err('not_owner');b.people=b.people.filter(p=>p.id!==a.p_pid);touch();return true}
+    case 'unclaim_person':{if(!b||b.owner_key!==a.p_key)err('not_owner');const p=b.people.find(p=>p.id===a.p_pid);if(p)p.claim_token=null;touch();return true}
+    case 'delete_bill':{if(!b||b.owner_key!==a.p_key)err('not_owner');delete d.bills[a.p_id];D.save(d);return true}
+    case 'add_person':{if(!b)err('not_found');const o=a.p_key&&a.p_key===b.owner_key;if(!o&&b.status!=='picking')err('bill_closed');const n=String(a.p_name||'').trim();if(!n||n.length>40)err('bad_name');
+      if(b.people.some(p=>p.name.toLowerCase()===n.toLowerCase()))err('name_taken');const t=o?null:tok(),id=uuid();b.people.push({id,name:n,picks:[],confirmed:false,paid:false,claim_token:t,sort:b.people.length+1,updated_at:now});touch();return{id,token:t}}
+    case 'claim_person':{const p=b&&b.people.find(p=>p.id===a.p_pid);if(!p||p.claim_token)err('already_claimed');p.claim_token=tok();touch();return{id:p.id,token:p.claim_token}}
+    case 'set_picks':{const p=b&&b.people.find(p=>p.id===a.p_pid);if(!p)err('not_found');const o=a.p_token===b.owner_key;if(!o&&(!p.claim_token||p.claim_token!==a.p_token))err('not_allowed');if(!o&&b.status!=='picking')err('bill_closed');
+      p.picks=a.p_picks;if(a.p_confirmed!=null)p.confirmed=a.p_confirmed;p.updated_at=now;touch();return true}
+    case 'set_paid':{const p=b&&b.people.find(p=>p.id===a.p_pid);if(!p)err('not_found');if(a.p_token!==b.owner_key&&(!p.claim_token||p.claim_token!==a.p_token))err('not_allowed');p.paid=!!a.p_paid;touch();return true}
+  }
+}
+const API=new Proxy({},{get:(_,fn)=>async a=>LIVE?rpc(fn,a):demo(fn,JSON.parse(JSON.stringify(a)))});
+const ERR={name_taken:'That name is already on the list.',already_claimed:'Someone already picked that name. If it was a mistake, ask the person who paid to unlink it.',bill_closed:'This bill is already finalised.',not_allowed:'Only the phone that chose this name can change it.',not_owner:'Only the person who created this bill can do that.',bad_name:'Enter a name (up to 40 characters).',too_many_people:'A bill can have up to 40 people.',not_found:'That bill wasn’t found.'};
+const known=e=>Object.keys(ERR).find(k=>String(e&&e.message||'').includes(k));
+const errMsg=e=>ERR[known(e)]||'Couldn’t reach the server. Check your connection and try again.';
+
+/* ======================= state ======================= */
+const S={billId:null,bill:null,asFriend:false,editMode:false,pickFor:null,viewPid:null,preview:null,status:'',statusErr:false,loadErr:'',slow:false,sure:null,offline:!navigator.onLine,netFails:0};
+const busy=new Set();
+const bz=k=>busy.has(k)?' aria-busy="true" disabled':'';
+async function run(k,fn){if(busy.has(k))return;busy.add(k);render();try{return await fn()}finally{busy.delete(k);render()}}
+let sureT;function askSure(k){if(S.sure===k){S.sure=null;return true}S.sure=k;clearTimeout(sureT);sureT=setTimeout(()=>{S.sure=null;render()},4000);render();return false}
+const isOwner=()=>!!(S.bill&&owner[S.bill.id])&&!S.asFriend;
+const myTok=()=>S.bill&&toks[S.bill.id];
+const tokenFor=pid=>owner[S.bill.id]&&!S.asFriend?owner[S.bill.id]:(myTok()&&myTok().pid===pid?myTok().token:null);
+const cur=()=>(S.bill&&S.bill.data.currency)||settings.currency||'RM';
+const fmt=n=>cur()+' '+(+n).toFixed(2);
+const pidx=pid=>{const i=S.bill?S.bill.people.findIndex(p=>p.id===pid):0;return Math.max(0,i)%PERSON_HUES};
+const ini=n=>esc((n||'?').trim().split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase());
+const dot=(p,key)=>`<span class="dot" data-c="${pidx(p.id)}" title="${esc(p.name)}"${key?` id="${key}"`:''}>${ini(p.name)}</span>`;
+const display=n=>`<span class="unit">${esc(cur())}</span>${(+n).toFixed(2)}`;
+const link=id=>location.origin+location.pathname+'?b='+id;
+const wa=t=>'https://wa.me/?text='+encodeURIComponent(t);
+const payerP=()=>S.bill.people.find(p=>p.name===S.bill.data.payer);
+
+function calc(b){
+  const d=b.data,items=d.items||[],people=b.people;
+  const sub=items.reduce((s,i)=>s+num(i.price),0);
+  const svc=sub*num(d.svcPct)/100,tax=(sub+(d.taxOnSvc?svc:0))*num(d.taxPct)/100,adj=num(d.adjust),total=sub+svc+tax+adj;
+  const per=people.map(p=>({p,base:0,items:[]})),unassigned=[];
+  items.forEach(i=>{const w=people.filter(p=>(p.picks||[]).includes(i.id));if(!w.length){unassigned.push(i);return}
+    w.forEach(pp=>{const x=per.find(y=>y.p.id===pp.id),sh=num(i.price)/w.length;x.base+=sh;x.items.push({name:i.name,share:sh,n:w.length})})});
+  per.forEach(x=>{x.svc=x.base*num(d.svcPct)/100;x.tax=(x.base+(d.taxOnSvc?x.svc:0))*num(d.taxPct)/100;x.adj=sub?adj*x.base/sub:0;x.raw=x.base+x.svc+x.tax+x.adj});
+  // largest-remainder rounding so the shares add up to the cent
+  const target=Math.round(per.reduce((s,x)=>s+x.raw,0)*100),fl=per.map(x=>Math.floor(x.raw*100+1e-6));let left=target-fl.reduce((a,c)=>a+c,0);
+  per.map((x,i)=>[i,x.raw*100-fl[i]]).sort((a,b)=>b[1]-a[1]).forEach(([i])=>{if(left>0){fl[i]++;left--}});
+  per.forEach((x,i)=>x.total=fl[i]/100);
+  return{sub,svc,tax,adj,total,per,unassigned,unTotal:total-target/100,byId:Object.fromEntries(per.map(x=>[x.p.id,x]))};
+}
+
+/* ======================= routing & sync ======================= */
+function readUrl(){const q=new URLSearchParams(location.search);const b=q.get('b');S.billId=b&&UUIDRE.test(b)?b:null;S.asFriend=q.get('as')==='friend';S.badLink=!!b&&!S.billId}
+async function go(url){history.pushState(null,'',url);await route()}
+window.addEventListener('popstate',route);
+let pollT=null,slowT=null;
+async function route(){
+  readUrl();clearInterval(pollT);clearTimeout(slowT);S.bill=null;S.editMode=false;S.pickFor=null;S.viewPid=null;S.loadErr='';S.slow=false;S.sure=null;
+  render();window.scrollTo({top:0});if(!S.billId)return;
+  slowT=setTimeout(()=>{S.slow=true;render()},8000);
+  try{const b=await API.get_bill({p_id:S.billId,p_key:owner[S.billId]||null});clearTimeout(slowT);
+    if(!b){S.loadErr='not_found';render();return}
+    setBill(b,true);
+  }catch(e){clearTimeout(slowT);S.loadErr='network';render();return}
+  pollT=setInterval(poll,4000);
+}
+function netOk(){backoff=3000;if(S.netFails||S.offline){S.netFails=0;S.offline=false;render()}if(retry.size)setTimeout(flushRetries,0)}
+function netFail(){S.netFails++;if(S.netFails>=2&&!S.offline){S.offline=true;render()}}
+function poll(){if(document.hidden||!S.billId||!S.bill)return;API.get_bill({p_id:S.billId,p_key:owner[S.billId]||null}).then(b=>{netOk();b&&setBill(b)}).catch(netFail)}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()});
+window.addEventListener('online',()=>{S.offline=false;S.netFails=0;render();poll();flushRetries()});
+window.addEventListener('offline',()=>{S.offline=true;render()});
+
+let dirtyData=false,dataVer=0,saveT=null,backoff=3000;const pending=new Set(),pickT={},retry=new Set();
+function later(){setTimeout(flushRetries,backoff);backoff=Math.min(backoff*2,30000)}
+function setBill(r,force){
+  const old=S.bill;
+  if(old&&!force){
+    if(owner[r.id]&&(dirtyData||S.editMode))r={...r,data:old.data};
+    r.people=r.people.map(p=>pending.has(p.id)?(old.people.find(x=>x.id===p.id)||p):p);
+  }
+  const changed=force||JSON.stringify(old)!==JSON.stringify(r);
+  S.bill=r;remember();
+  if(changed)render();
+}
+function remember(){
+  const b=S.bill;if(!b||!owner[b.id])return;const c=calc(b),others=b.people.filter(p=>p.name!==b.data.payer);
+  const e={id:b.id,title:b.data.title||'Untitled bill',total:fmt(c.total),status:b.status,at:Date.parse(b.updated_at)||Date.now(),done:others.filter(p=>p.confirmed).length,n:others.length};
+  mine=[e,...mine.filter(x=>x.id!==b.id)];saveLocal();
+}
+function dataChanged(){dirtyData=true;const v=++dataVer;clearTimeout(saveT);saveT=setTimeout(()=>saveData(null,v),700)}
+async function saveData(status,v){
+  const b=S.bill;if(!b)return false;v=v||++dataVer;clearTimeout(saveT);
+  try{const r=await API.update_bill({p_id:b.id,p_key:owner[b.id],p_data:b.data,p_status:status||null});netOk();if(v===dataVer)dirtyData=false;if(r)setBill(r,false);return true}
+  catch(e){if(known(e)){flash(errMsg(e),1);return false}netFail();retry.add('data');later();return false}
+}
+function savePicks(pid){
+  pending.add(pid);clearTimeout(pickT[pid]);
+  pickT[pid]=setTimeout(async()=>{const p=S.bill&&S.bill.people.find(x=>x.id===pid);if(!p){pending.delete(pid);return}
+    try{await API.set_picks({p_id:S.bill.id,p_pid:pid,p_token:tokenFor(pid),p_picks:p.picks,p_confirmed:p.confirmed});netOk();retry.delete('pick:'+pid)}
+    catch(e){if(known(e)){flash(errMsg(e),1);pending.delete(pid);poll();return}
+      netFail();retry.add('pick:'+pid);later();return} // keep the local picks, try again
+    setTimeout(()=>pending.delete(pid),1500)},350);
+}
+function flushRetries(){if(S.offline&&!navigator.onLine)return;[...retry].forEach(k=>{retry.delete(k);if(k==='data')saveData();else savePicks(k.slice(5))})}
+
+/* ======================= render (patches the DOM in place) ======================= */
+// morphdom keeps existing nodes, so CSS transitions retarget instead of restarting,
+// and the field being typed in is never replaced.
+const keepFocus={childrenOnly:true,onBeforeElUpdated(from,to){
+  if(from===document.activeElement&&from.matches('input,textarea,select'))return false;
+  if(from.tagName==='DETAILS')to.open=from.open;
+  return !from.isEqualNode(to);
+}};
+function render(){
+  const app=$('#app'),html=view();
+  if(window.morphdom)window.morphdom(app,`<main>${html}</main>`,keepFocus);else if(!activeInApp())app.innerHTML=html;
+}
+const activeInApp=()=>{const a=document.activeElement;return a&&a.closest('#app')&&a.matches('input,textarea,select')};
+function view(){
+  const net=S.offline?`<div class="note-bar err" role="status"><div class="wrap">You’re offline. Your changes are kept and will save when you’re back online.</div></div>`:'';
+  if(S.badLink)return net+stateView('That link doesn’t look right','It may have been cut off when it was copied. Ask for the link again, or start your own bill.',`<button class="pri" data-act="home">Start a new bill</button>`);
+  if(!S.billId)return net+homeView();
+  if(!S.bill){
+    if(S.loadErr==='not_found')return net+stateView('This bill wasn’t found','It may have been deleted by the person who paid.',`<button data-act="home">Go to your bills</button>`);
+    if(S.loadErr)return net+stateView('Couldn’t load the bill','Check your connection, then try again.',`<button class="pri" data-act="retry">Try again</button>`);
+    return net+loadingView();
+  }
+  const c=calc(S.bill);
+  return net+(isOwner()?ownerView(S.bill,c):friendView(S.bill,c));
+}
+const stateView=(t,b,a)=>`<section class="wrap state enter" role="alert"><h2>${t}</h2><p class="muted">${b}</p><div class="row">${a}</div></section>`;
+const loadingView=()=>`<section class="wrap" aria-busy="true" aria-live="polite"><span class="vh">Loading the bill</span>
+  <div class="bhead"><span class="sk num"></span><span class="sk title"></span><span class="sk short"></span></div>
+  <ul class="items">${'<li class="it sk-row"><span class="sk"></span><span class="sk amt"></span></li>'.repeat(4)}</ul>
+  ${S.slow?'<p class="status muted enter">Still loading. If your connection is slow this can take a moment.</p>':''}</section>`;
+
+function homeView(){
+  const list=mine.map(m=>`<li id="bl-${esc(m.id)}"><button class="open" data-act="open" data-id="${esc(m.id)}"><b>${esc(m.title)}</b><small>${new Date(m.at).toLocaleDateString(undefined,{day:'numeric',month:'short'})} · ${esc(m.total)} · ${m.status==='final'?'Final':`${m.done}/${m.n} confirmed`}</small></button><button class="sm" data-act="delbill" data-id="${esc(m.id)}"${bz('del:'+m.id)}>${S.sure==='del:'+m.id?'Tap again to delete':'Delete'}</button></li>`).join('');
+  return `<section class="wrap hero">
+  <div>
+    <label class="drop" id="drop" tabindex="0">
+      <svg viewBox="0 0 64 64" aria-hidden="true"><path class="paper" d="M14 4h36v54l-6-4-6 4-6-4-6 4-6-4-6 4z" stroke-width="3"/><path class="lines" d="M21 16h22M21 24h16M21 32h22M21 40h10" stroke-width="3"/><path class="mark" d="M37 40h6" stroke-width="4"/></svg>
+      <span><strong>Snap the receipt</strong><span class="muted">Take a photo or pick one from your gallery. Items, service charge and tax are filled in for you.</span></span>
+      <input type="file" id="file" accept="image/*">
+    </label>
+    <div class="status${S.statusErr?' err':''}" id="status" aria-live="polite">${S.status}</div>
+    <div class="row"><button data-act="manual"${bz('manual')}>Type the items in instead</button></div>
+    ${S.preview?`<div class="prev"><img src="${S.preview}" alt="Receipt photo"></div>`:''}
+    ${!settings.payQr||!settings.myName?`<div class="callout enter"><b>Set up once:</b> add your name and your DuitNow QR so friends know who to pay and can scan it.<div class="row"><button class="sm" data-act="settings">Open settings</button></div></div>`:''}
+  </div>
+  <div>
+    <h2>Your bills</h2>
+    ${list?`<ul class="bills">${list}</ul>`:'<div class="empty">No bills yet. Snap a receipt after your next meal and it shows up here.</div>'}
+  </div>
+</section>
+<section class="band"><div class="wrap"><h2>How it works</h2>
+<ol class="steps"><li><b>Snap the receipt.</b> Check the items it read.</li><li><b>Send the link on WhatsApp.</b> To the group or to each friend.</li><li><b>Friends tick and confirm.</b> Each one taps their name and what they had.</li><li><b>Send the final amounts.</b> Everyone sees what they owe and your DuitNow QR.</li></ol>
+</div></section>`;
+}
+
+function itemsHTML(b,activeId,mode){
+  const items=b.data.items||[];
+  if(mode==='edit')return `<div class="ed head"><span>Item</span><span>Qty</span><span>Amount</span><span></span></div>`+items.map(i=>`<div class="ed" id="ed-${esc(i.id)}" data-id="${esc(i.id)}"><input data-if="name" value="${esc(i.name)}" aria-label="Item name" placeholder="Item"><input data-if="qty" type="number" inputmode="numeric" min="1" step="1" value="${esc(i.qty)}" aria-label="Quantity"><input data-if="price" type="number" inputmode="decimal" step="0.01" value="${esc(r2(i.price))}" aria-label="Amount"><button data-act="del" data-id="${esc(i.id)}" aria-label="Delete ${esc(i.name||'item')}">×</button></div>`).join('')
+    +(items.length?'':'<div class="empty">No items yet. Tap Add item for each line on the receipt.</div>');
+  if(!items.length)return `<ul class="items"><li class="empty">${mode==='owner'?'No items yet.<div class="row"><button class="sm" data-act="additem">Add item</button></div>':`${esc(b.data.payer||'The person who paid')} hasn’t added the items yet. This page updates by itself.`}</li></ul>`;
+  const own=mode==='owner';
+  return `<ul class="items">`+items.map(i=>{const w=b.people.filter(p=>(p.picks||[]).includes(i.id)),me=activeId&&w.some(p=>p.id===activeId),tap=(mode==='pick'||own)&&activeId;
+    return `<li id="it-${esc(i.id)}" class="it${w.length?'':' un'}${me?' mine':''}"${tap?` data-act="tap" data-id="${esc(i.id)}" tabindex="0" role="button" aria-pressed="${!!me}"`:''}>
+      <div class="nm">${num(i.qty)>1?esc(i.qty)+' × ':''}${esc(i.name)}</div><div class="amt">${(+num(i.price)).toFixed(2)}</div>
+      <div class="who">${w.map(p=>dot(p,`d-${i.id}-${p.id}`)).join('')}${w.length>1?`<span class="each">${(num(i.price)/w.length).toFixed(2)} each</span>`:''}</div>
+      <div class="acts">${own&&num(i.qty)>1?`<button class="sm" data-act="split" data-id="${esc(i.id)}">Split ${esc(i.qty)}</button>`:''}${own&&b.people.length>1?`<button class="sm" data-act="all" data-id="${esc(i.id)}">Everyone</button>`:''}</div></li>`}).join('')+'</ul>';
+}
+function totalsHTML(c){
+  return [['Items',c.sub],['Service charge',c.svc],['Tax',c.tax]].concat(c.adj?[['Rounding / discount',c.adj]]:[]).map(([l,v])=>`<div><span>${l}</span><span>${fmt(v)}</span></div>`).join('')+`<div class="t"><span>Total</span><span>${fmt(c.total)}</span></div>`;
+}
+function checkHTML(b,c){const rt=b.data.receiptTotal;if(rt==null||rt===''||Math.abs(num(rt)-c.total)<.005)return '';const d=r2(num(rt)-c.total);
+  return `<div class="banner enter"><span>The receipt says ${fmt(rt)}. That’s ${fmt(Math.abs(d))} ${d>0?'more':'less'} than the items and charges here.</span><button class="sm" data-act="fixadj">Put the difference in rounding</button></div>`}
+function stateOf(p,b){if(p.paid)return['Paid','ok'];if(b.status==='final')return['Not paid yet','wait'];if(p.confirmed)return['Confirmed','ok'];if((p.picks||[]).length)return[`Picking (${p.picks.length})`,''];if(p.claimed)return['Opened the link',''];return['Waiting','wait']}
+
+function inviteText(b,c){return `Hi! I paid for ${b.data.title||'our meal'} (${fmt(c.total)}). Open the link, tap your name, tick what you had and press Confirm:\n${link(b.id)}`}
+function finalText(b,c){const payer=b.data.payer;const lines=[`${b.data.title||'Our meal'}: final split (${fmt(c.total)})`];
+  c.per.forEach(x=>lines.push(`${x.p.name}: ${fmt(x.total)}${x.p.name===payer?' (paid the bill)':''}`));
+  lines.push('',`Please pay ${payer} by DuitNow. Your breakdown and the QR are here:`,link(b.id));if(b.data.payNote)lines.push(b.data.payNote);return lines.join('\n')}
+
+function ownerView(b,c){
+  const d=b.data,final=b.status==='final',me=payerP();
+  if(!S.pickFor||!b.people.some(p=>p.id===S.pickFor))S.pickFor=me?me.id:(b.people[0]&&b.people[0].id);
+  const others=b.people.filter(p=>p.name!==d.payer),nConf=others.filter(p=>p.confirmed).length,allConf=others.length>0&&nConf===others.length;
+  const nPaid=others.filter(p=>p.paid).length;
+  const pill=final?`<span class="pill${nPaid===others.length?' ok':''}">Final · ${nPaid}/${others.length} paid</span>`:`<span class="pill${allConf?' ok':''}">${nConf}/${others.length} confirmed</span>`;
+  const board=b.people.map(p=>{const [st,cl]=stateOf(p,b),x=c.byId[p.id],isPayer=p.name===d.payer;
+    return `<li id="pp-${p.id}"><div><div class="nm">${dot(p)}${esc(p.name)}${isPayer?' <small>(you, paid)</small>':''}</div><div class="st ${cl}">${isPayer?'':st}</div></div><div class="amt">${x.total.toFixed(2)}</div>
+    <div class="acts">${!isPayer&&!final&&!p.confirmed?`<a class="btn sm" href="${wa(`Hi ${p.name}, could you tick what you had at ${d.title||'our meal'} and press Confirm? ${link(b.id)}`)}" target="_blank" rel="noopener">Remind on WhatsApp</a>`:''}
+    ${!isPayer&&final&&!p.paid?`<a class="btn sm" href="${wa(`Hi ${p.name}, your share for ${d.title||'our meal'} is ${fmt(x.total)}. DuitNow QR here: ${link(b.id)}`)}" target="_blank" rel="noopener">Remind to pay</a>`:''}
+    ${!isPayer&&final?`<button class="sm" data-act="paid" data-id="${p.id}"${bz('paid:'+p.id)}>${p.paid?'Mark unpaid':'Mark paid'}</button>`:''}
+    ${p.claimed&&!isPayer&&!final?`<button class="sm" data-act="unlink" data-id="${p.id}"${bz('unlink:'+p.id)}>Unlink phone</button>`:''}
+    ${!isPayer&&!final?`<button class="sm" data-act="rmp" data-id="${p.id}"${bz('rmp:'+p.id)}>${S.sure==='rmp:'+p.id?'Tap again to remove':'Remove'}</button>`:''}</div></li>`}).join('');
+  return `<section class="wrap"><div class="bhead">
+    <div class="display">${display(c.total)}</div>
+    <input class="btitle" data-f="title" value="${esc(d.title)}" placeholder="Where did you eat?" aria-label="Bill name">
+    <div>${pill}</div>
+    <div class="row"><button class="sm" data-act="home">All bills</button><button class="sm" data-act="aspreview">See what friends see</button></div>
+  </div>
+  ${S.preview?`<details><summary>Receipt photo</summary><div class="prev"><img src="${S.preview}" alt="Receipt photo"></div></details>`:''}
+  ${S.status?`<p class="status${S.statusErr?' err':''}">${S.status}</p>`:''}
+  </section>
+
+  <section class="band"><div class="wrap">
+    <h2>${final?'Final amounts':'Friends'}</h2>
+    <ul class="board">${board}</ul>
+    ${!others.length&&!final?'<div class="empty">No friends added yet. Add names below, or just send the link: friends can add themselves.</div>':''}
+    ${final?'':`<form class="addform" data-form="addp"><input name="n" placeholder="Add a friend's name" aria-label="Friend's name" maxlength="40" enterkeyhint="done"><button${bz('addp')}>Add</button></form>`}
+    ${c.unassigned.length?`<div class="banner enter"><span><b>${c.unassigned.length} item${c.unassigned.length>1?'s':''} nobody picked</b> (${fmt(c.unTotal)} with charges): ${c.unassigned.map(i=>esc(i.name)).join(', ')}</span></div>`:''}
+    ${final?`<div class="invite"><b>Bill is final.</b> Friends now see their amount and your QR when they open the link.
+        <div class="row"><a class="btn wa" href="${wa(finalText(b,c))}" target="_blank" rel="noopener">Send final amounts on WhatsApp</a><button data-act="copy" data-text="${esc(finalText(b,c))}">Copy message</button><button data-act="reopen"${bz('reopen')}>Reopen picking</button></div></div>`
+    :`<div class="invite"><b>Invite everyone</b><span class="muted">Send this to your group chat or to each friend. They don’t need an app or an account.</span>
+        <input readonly value="${esc(link(b.id))}" aria-label="Bill link">
+        <div class="row"><a class="btn wa" href="${wa(inviteText(b,c))}" target="_blank" rel="noopener">Send on WhatsApp</a><button data-act="copy" data-text="${esc(link(b.id))}">Copy link</button></div></div>
+      <div class="banner${allConf&&!c.unassigned.length?' good':''}"><span>${allConf?(c.unassigned.length?'Everyone has confirmed, but some items are still unpicked.':'<b>Everyone has confirmed.</b> Send the final amounts.'):(others.length?`${others.length-nConf} still to confirm. You can finalise early if you’ve sorted it out in chat.`:'Add your friends, then send them the link.')}</span>
+        <a class="btn ${allConf?'wa':'sm'}" data-act="finalize" href="${wa(finalText(b,c))}" target="_blank" rel="noopener">${allConf?'Finalise and send on WhatsApp':'Finalise anyway'}</a></div>`}
+  </div></section>
+
+  <section class="band"><div class="wrap">
+    <div class="ihead"><div><h2>What was ordered</h2>
+      ${S.editMode?'<p class="muted">Editing. Changing an item’s amount asks everyone to confirm again.</p>':(final?'':`<p class="muted">Pick for someone: tap a name, then their items.</p><div class="chips">${b.people.map(p=>`<button id="ch-${p.id}" class="chip${p.id===S.pickFor?' on':''}" data-act="pickfor" data-id="${p.id}" aria-pressed="${p.id===S.pickFor}">${dot(p)}${esc(p.name)}</button>`).join('')}</div>`)}</div>
+      ${final?'':`<div class="row"><button data-act="edit">${S.editMode?'Done':'Edit items'}</button><button data-act="additem">Add item</button></div>`}</div>
+    ${itemsHTML(b,final?null:S.pickFor,S.editMode?'edit':(final?'view':'owner'))}
+  </div></section>
+
+  <section class="band"><div class="wrap">
+    <h2>Service charge and tax</h2>
+    <div class="charges">
+      <label>Service charge %<input data-f="svcPct" type="number" inputmode="decimal" step="0.01" min="0" value="${num(d.svcPct)?r2(d.svcPct):''}"${final?' disabled':''}></label>
+      <label>Tax (SST) %<input data-f="taxPct" type="number" inputmode="decimal" step="0.01" min="0" value="${num(d.taxPct)?r2(d.taxPct):''}"${final?' disabled':''}></label>
+      <label>Rounding / discount<input data-f="adjust" type="number" inputmode="decimal" step="0.01" value="${num(d.adjust)?r2(d.adjust):''}"${final?' disabled':''}></label>
+      <label>Receipt total<input data-f="receiptTotal" type="number" inputmode="decimal" step="0.01" min="0" placeholder="optional" value="${d.receiptTotal??''}"${final?' disabled':''}></label>
+      <label>Currency<input data-f="currency" maxlength="5" value="${esc(d.currency)}"${final?' disabled':''}></label>
+      <label class="ck"><input type="checkbox" data-f="taxOnSvc"${d.taxOnSvc?' checked':''}${final?' disabled':''}> Tax is charged on the service charge too</label>
+    </div>
+    <div class="tot">${totalsHTML(c)}</div>${checkHTML(b,c)}
+  </div></section>
+
+  <section class="band"><div class="wrap">
+    <h2>How friends pay you</h2>
+    ${d.payQr?`<div class="pay"><div class="qr"><img src="${esc(d.payQr)}" alt="Your DuitNow QR"></div><div>${d.payNote?`<p>${esc(d.payNote)}</p>`:''}<button class="sm" data-act="settings">Change in Settings</button></div></div>`
+      :`<div class="banner"><span>No DuitNow QR yet. Add it in Settings and it shows on the final page.</span><button class="sm" data-act="settings">Add QR</button></div>`}
+  </div></section>
+  <section class="band"><div class="wrap"><button class="sm" data-act="delbill" data-id="${b.id}"${bz('del:'+b.id)}>${S.sure==='del:'+b.id?'Tap again to delete':'Delete this bill'}</button></div></section>`;
+}
+
+function friendView(b,c){
+  const d=b.data,final=b.status==='final',t=myTok();let meP=t&&b.people.find(p=>p.id===t.pid);
+  if(t&&(!meP||!meP.claimed)&&!pending.has(t.pid)&&Date.now()-(t.at||0)>15000){delete toks[b.id];saveLocal();meP=null}
+  const head=`<section class="wrap"><div class="bhead">
+    <div class="display">${display(c.total)}</div>
+    <h2 class="ftitle">${esc(d.title||'Our meal')}</h2>
+    <div class="muted">Paid by ${esc(d.payer||'a friend')} · ${b.people.length} people</div>
+    ${S.asFriend&&owner[b.id]?`<div class="row"><button class="sm" data-act="exitpreview">Back to your view</button><small>Preview of what friends see</small></div>`:''}
+  </div></section>`;
+  if(final){
+    const vp=meP||(S.viewPid&&b.people.find(p=>p.id===S.viewPid));
+    if(!vp){const list=b.people.filter(p=>p.name!==d.payer);
+      return head+`<section class="band"><div class="wrap"><h2>The bill is final. Which one are you?</h2>${list.length?`<div class="names">${list.map(p=>`<button id="nm-${p.id}" data-act="viewas" data-id="${p.id}">${dot(p)}${esc(p.name)}</button>`).join('')}</div>`:'<div class="empty">Nobody else is on this bill.</div>'}</div></section>`}
+    const x=c.byId[vp.id],isPayer=vp.name===d.payer,canPay=!isPayer&&(tokenFor(vp.id)||!vp.claimed);
+    return head+`<section class="wrap final">
+      <div class="owe"><p class="muted lead">${isPayer?'You paid the bill':`${esc(vp.name)}, you owe ${esc(d.payer)}`}</p>
+        <div class="display">${display(x.total)}</div>
+        ${vp.paid?'<p class="pill ok enter">Marked as paid</p>':''}
+        <ul class="lines">${x.items.map(i=>`<li><span>${esc(i.name)}${i.n>1?` <small>÷${i.n}</small>`:''}</span><span>${i.share.toFixed(2)}</span></li>`).join('')||'<li><span class="muted">Nothing picked</span><span></span></li>'}
+        ${x.base?`<li><span class="muted">Service charge + tax${x.adj?' + rounding':''}</span><span>${(x.svc+x.tax+x.adj).toFixed(2)}</span></li>`:''}</ul>
+        ${!meP?`<p><button class="link" data-act="viewas" data-id="">Not ${esc(vp.name)}?</button></p>`:''}
+      </div>
+      <div>${isPayer?'':`<h2>Pay ${esc(d.payer)} by DuitNow</h2>
+        ${d.payQr?`<div class="pay"><div class="qr"><img src="${esc(d.payQr)}" alt="DuitNow QR for ${esc(d.payer)}"></div></div><p class="muted section-gap">Save or screenshot the QR, then in your bank app choose Scan QR and pick it from your gallery.</p>`:'<div class="empty">No QR was added. Ask for the DuitNow details in the chat.</div>'}
+        ${d.payNote?`<p><b>${esc(d.payNote)}</b></p>`:''}
+        ${canPay?`<button class="${vp.paid?'':'pri'}" data-act="paid" data-id="${vp.id}"${bz('paid:'+vp.id)}>${vp.paid?'Undo: I haven’t paid':'I’ve paid'}</button>`:''}`}</div>
+    </section>`;
+  }
+  if(!meP){
+    const free=b.people.filter(p=>!p.claimed&&p.name!==d.payer),taken=b.people.filter(p=>p.claimed||p.name===d.payer);
+    return head+`<section class="band"><div class="wrap"><h2>Who are you?</h2><p class="muted">Tap your name. This phone will then be the only one that can change your picks.</p>
+      ${free.length?'':'<div class="empty">Every name on the list has been chosen. If you’re not on it, join below.</div>'}
+      <div class="names">${free.map(p=>`<button id="nm-${p.id}" data-act="claim" data-id="${p.id}"${bz('claim:'+p.id)}>${dot(p)}${esc(p.name)}</button>`).join('')}${taken.map(p=>`<button id="nm-${p.id}" disabled>${dot(p)}${esc(p.name)} <small>taken</small></button>`).join('')}</div>
+      <form class="addform" data-form="join"><input name="n" placeholder="Not on the list? Type your name" aria-label="Your name" maxlength="40" enterkeyhint="go"><button${bz('join')}>Join</button></form>
+    </div></section>
+    <section class="band"><div class="wrap"><h2>What was ordered</h2>${itemsHTML(b,null,'view')}</div></section>`;
+  }
+  const x=c.byId[meP.id];
+  return head+`<section class="band"><div class="wrap">
+    <div class="ihead"><div><h2>Hi ${esc(meP.name)}, what did you have?</h2><p class="muted">Tap every item you had. If you shared a dish, tap it too and it’s split with whoever else tapped it.</p></div></div>
+    ${meP.confirmed?'<div class="banner good enter"><span><b>You’ve confirmed.</b> Tap an item if you need to change something; you’ll confirm again.</span></div>':''}
+    <div class="section-gap">${itemsHTML(b,meP.id,'pick')}</div>
+    <div class="tot">${totalsHTML(c)}</div>
+    <h2 class="section-gap">Everyone</h2>
+    <ul class="board">${b.people.map(p=>{const [st,cl]=stateOf(p,b);return `<li id="pp-${p.id}"><div><div class="nm">${dot(p)}${esc(p.name)}</div><div class="st ${cl}">${p.name===d.payer?'Paid the bill':st}</div></div><div class="amt">${c.byId[p.id].total.toFixed(2)}</div></li>`}).join('')}</ul>
+  </div></section>
+  <div class="dock"><div class="wrap"><div><div class="muted label">Your share, with service charge and tax</div><div class="display">${fmt(x.total)}</div></div>
+    ${meP.confirmed?'<span class="pill ok">Confirmed</span>':`<button class="pri" data-act="confirm">${meP.picks.length?'Confirm my items':'I had nothing, confirm'}</button>`}</div></div>`;
+}
+
+/* ======================= actions ======================= */
+document.addEventListener('click',async e=>{
+  const el=e.target.closest('[data-act]');if(!el)return;const act=el.dataset.act,id=el.dataset.id,b=S.bill;
+  if(el.tagName==='A'&&act!=='home'&&act!=='finalize')return;
+  if(act==='home'){e.preventDefault();S.status='';go(location.pathname);return}
+  if(act==='settings'){openSettings();return}
+  if(act==='closeset'){closeSettings();return}
+  if(act==='retry'){route();return}
+  if(act==='open'){go('?b='+id);return}
+  if(act==='manual'){run('manual',()=>startBill({items:[]},true));return}
+  if(act==='delbill'){if(!askSure('del:'+id))return;
+    await run('del:'+id,async()=>{try{if(owner[id])await API.delete_bill({p_id:id,p_key:owner[id]})}catch(err){if(!known(err)){flash(errMsg(err),1);return}}
+      mine=mine.filter(m=>m.id!==id);delete owner[id];saveLocal();flash('Bill deleted');if(S.billId===id)go(location.pathname)});return}
+  if(act==='copy'){const t=el.dataset.text;navigator.clipboard.writeText(t).then(()=>flash('Copied'),()=>flash('Couldn’t copy. Press and hold the text to copy it instead.',1));return}
+  if(!b)return;
+  if(LIVE&&S.asFriend&&owner[b.id]&&['claim','confirm','paid','tap'].includes(act)){flash('This is a preview. Friends do this on their own phones.');return}
+  if(act==='aspreview'){go('?b='+b.id+'&as=friend');return}
+  if(act==='exitpreview'){go('?b='+b.id);return}
+  /* owner */
+  if(act==='edit'){S.editMode=!S.editMode;render();if(!S.editMode&&dirtyData)saveData();return}
+  if(act==='additem'){b.data.items.push({id:uid(),name:'',qty:1,price:0});S.editMode=true;dataChanged();render();const ins=document.querySelectorAll('.ed:last-child input');ins[0]&&ins[0].focus();return}
+  if(act==='del'){b.data.items=b.data.items.filter(i=>i.id!==id);b.people.forEach(p=>p.picks=(p.picks||[]).filter(x=>x!==id));dataChanged();render();return}
+  if(act==='pickfor'){S.pickFor=id;render();return}
+  if(act==='tap'){const pid=isOwner()?S.pickFor:(myTok()&&myTok().pid);const p=b.people.find(x=>x.id===pid);if(!p)return;
+    const k=p.picks.indexOf(id);p.picks=k<0?[...p.picks,id]:p.picks.filter(x=>x!==id);if(!isOwner())p.confirmed=false;render();savePicks(pid);return}
+  if(act==='all'){const all=b.people.every(p=>p.picks.includes(id));b.people.forEach(p=>{p.picks=p.picks.filter(x=>x!==id);if(!all)p.picks.push(id);savePicks(p.id)});render();return}
+  if(act==='split'){const it=b.data.items.find(i=>i.id===id);if(!it)return;const q=Math.max(1,Math.round(num(it.qty))),cents=Math.round(num(it.price)*100),each=Math.floor(cents/q);
+    const units=Array.from({length:q},(_,k)=>({id:uid(),name:it.name,qty:1,price:(each+(k===0?cents-each*q:0))/100}));
+    b.data.items.splice(b.data.items.indexOf(it),1,...units);b.people.forEach(p=>{if(p.picks.includes(id)){p.picks=p.picks.filter(x=>x!==id);savePicks(p.id)}});dataChanged();render();return}
+  if(act==='fixadj'){const c=calc(b);b.data.adjust=r2(num(b.data.adjust)+num(b.data.receiptTotal)-c.total);dataChanged();render();return}
+  if(act==='rmp'){if(!askSure('rmp:'+id))return;const before=b.people;b.people=b.people.filter(p=>p.id!==id);render(); // optimistic
+    try{await API.remove_person({p_id:b.id,p_key:owner[b.id],p_pid:id});poll()}catch(err){b.people=before;render();flash(errMsg(err),1)}return}
+  if(act==='unlink'){run('unlink:'+id,async()=>{try{await API.unclaim_person({p_id:b.id,p_key:owner[b.id],p_pid:id});flash('Unlinked. They can choose their name again.');poll()}catch(err){flash(errMsg(err),1)}});return}
+  if(act==='finalize'){if(dirtyData)await saveData();await saveData('final');return} // the link itself opens WhatsApp
+  if(act==='reopen'){run('reopen',()=>saveData('picking'));return}
+  /* friend */
+  if(act==='claim'){run('claim:'+id,async()=>{try{const r=await API.claim_person({p_id:b.id,p_pid:id});toks[b.id]={pid:r.id,token:r.token,at:Date.now()};saveLocal();const p=b.people.find(x=>x.id===id);if(p)p.claimed=true;poll()}catch(err){flash(errMsg(err),1);poll()}});return}
+  if(act==='confirm'){const p=b.people.find(x=>x.id===myTok().pid);p.confirmed=true;render();savePicks(p.id);flash('Confirmed. Thanks!');return}
+  if(act==='viewas'){S.viewPid=id||null;render();return}
+  if(act==='paid'){const p=b.people.find(x=>x.id===id);if(!p)return;const was=p.paid;p.paid=!was;render(); // optimistic
+    try{let t=tokenFor(id);if(!t&&!p.claimed){const r=await API.claim_person({p_id:b.id,p_pid:id});toks[b.id]={pid:r.id,token:r.token,at:Date.now()};saveLocal();t=r.token}
+      await API.set_paid({p_id:b.id,p_pid:id,p_token:t,p_paid:!was});if(!was&&!isOwner())flash('Marked as paid. Thanks!');poll()}
+    catch(err){p.paid=was;render();flash(errMsg(err),1)}return}
+});
+document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('.it[data-act]')){e.preventDefault();e.target.click()}});
+
+document.addEventListener('submit',async e=>{
+  const f=e.target.closest('[data-form]');if(!f)return;e.preventDefault();const n=f.n.value.trim().replace(/\s+/g,' ');if(!n)return;const b=S.bill;
+  if(f.dataset.form==='join'&&LIVE&&S.asFriend&&owner[b.id]){flash('This is a preview. Friends do this on their own phones.');return}
+  await run(f.dataset.form,async()=>{try{
+    if(f.dataset.form==='addp'){await API.add_person({p_id:b.id,p_name:n,p_key:owner[b.id]});f.n.value='';poll()}
+    if(f.dataset.form==='join'){const r=await API.add_person({p_id:b.id,p_name:n,p_key:null});toks[b.id]={pid:r.id,token:r.token,at:Date.now()};saveLocal();poll()}
+  }catch(err){flash(errMsg(err),1)}});
+});
+
+document.addEventListener('input',e=>{
+  const b=S.bill;if(!b||!isOwner())return;const t=e.target;
+  if(t.dataset.f){const k=t.dataset.f;
+    b.data[k]=k==='taxOnSvc'?t.checked:k==='title'||k==='currency'?t.value:k==='receiptTotal'?(t.value===''?null:num(t.value)):num(t.value);
+  }else if(t.dataset.if){const it=b.data.items.find(i=>i.id===t.closest('[data-id]').dataset.id);if(!it)return;const k=t.dataset.if;it[k]=k==='name'?t.value:num(t.value)}
+  else return;
+  dataChanged();render(); // totals update live; the focused field is left alone
+});
+
+/* file input & drag-and-drop, delegated so re-renders never double-bind */
+document.addEventListener('change',e=>{if(e.target.id==='file'&&e.target.files[0])scan(e.target.files[0])});
+['dragover','dragenter'].forEach(t=>document.addEventListener(t,e=>{const d=e.target.closest&&e.target.closest('#drop');if(d){e.preventDefault();d.classList.add('over')}}));
+['dragleave','drop'].forEach(t=>document.addEventListener(t,e=>{const d=e.target.closest&&e.target.closest('#drop');if(!d)return;e.preventDefault();d.classList.remove('over');if(t==='drop'&&e.dataTransfer.files[0])scan(e.dataTransfer.files[0])}));
+document.addEventListener('keydown',e=>{if(e.target.id==='drop'&&(e.key==='Enter'||e.key===' ')){e.preventDefault();$('#file').click()}});
+
+/* ======================= creating a bill ======================= */
+async function startBill(r,manual){
+  if(!settings.myName){openSettings('Add your name first. You’re the one who paid, so friends will see it.');return}
+  const items=(Array.isArray(r.items)?r.items:[]).filter(i=>i&&i.name).map(i=>({id:uid(),name:String(i.name).slice(0,80),qty:Math.max(1,Math.round(num(i.qty)||1)),price:r2(num(i.amount))}));
+  const data={title:r.merchant?String(r.merchant).slice(0,60):'',currency:r.currency?String(r.currency).slice(0,5):(settings.currency||'RM'),items,svcPct:0,taxPct:0,taxOnSvc:true,adjust:0,receiptTotal:null,
+    payer:settings.myName,payQr:settings.payQr||'',payNote:settings.payNote||''};
+  const isum=items.reduce((a,i)=>a+i.price,0),s=num(r.subtotal)||isum,sv=num(r.service_charge),tx=num(r.tax);
+  if(s&&sv)data.svcPct=r2(sv/s*100);
+  if(s&&tx){const a=tx/(s+sv)*100,bb=tx/s*100;data.taxOnSvc=!sv||Math.abs(a-Math.round(a))<=Math.abs(bb-Math.round(bb));const p=data.taxOnSvc?a:bb;data.taxPct=Math.abs(p-Math.round(p))<.06?Math.round(p):r2(p)}
+  if(num(r.total)){const c=calc({data,people:[]});data.receiptTotal=r2(num(r.total));const adj=r2(data.receiptTotal-c.total);data.adjust=Math.abs(adj)<.005?0:adj}
+  try{
+    const res=await API.create_bill({p_data:data,p_names:[settings.myName]});owner[res.id]=res.owner_key;saveLocal();
+    const off=r.subtotal!=null&&Math.abs(isum-num(r.subtotal))>=.01;
+    S.status=manual?'':`Found ${items.length} item${items.length===1?'':'s'}. Check them against the photo, add your friends, then send the link.`+(off?` Items add up to ${isum.toFixed(2)} but the receipt subtotal is ${num(r.subtotal).toFixed(2)}, so tap Edit items to fix misread lines.`:'');
+    S.statusErr=!manual&&off;
+    await go('?b='+res.id);if(manual||!items.length){S.editMode=true;render()}
+  }catch(err){setStatus('Couldn’t create the bill. '+errMsg(err),1)}
+}
+function setStatus(h,err){S.status=h;S.statusErr=!!err;render()}
+
+async function shrink(f,max,type){
+  const img=await createImageBitmap(f);const k=Math.min(1,max/Math.max(img.width,img.height));
+  const cv=document.createElement('canvas');cv.width=Math.round(img.width*k);cv.height=Math.round(img.height*k);
+  const g=cv.getContext('2d');g.fillStyle=token('--color-qr-surface')||'white';g.fillRect(0,0,cv.width,cv.height);g.drawImage(img,0,0,cv.width,cv.height);
+  return cv.toDataURL(type||'image/jpeg',.85);
+}
+const progress='<span class="progress"><i></i></span>';
+async function scan(f){
+  if(!f.type.startsWith('image/')){setStatus('That file isn’t an image. Use a photo or screenshot of the receipt.',1);return}
+  if(!settings.myName){openSettings('Add your name first. You’re the one who paid, so friends will see it.');return}
+  S.preview=URL.createObjectURL(f);render();
+  try{
+    let r;
+    if(LIVE&&settings.scanKey){
+      setStatus('Reading the receipt…'+progress);
+      const dataUrl=await shrink(f,2000);
+      const res=await fetch(SCAN_URL,{method:'POST',headers:{'Content-Type':'application/json','apikey':CFG.supabaseKey,'x-scan-key':settings.scanKey},body:JSON.stringify({image:dataUrl.split(',')[1],media_type:'image/jpeg'})});
+      r=await res.json().catch(()=>({}));
+      if(res.status===401){setStatus('The scan passcode doesn’t match. Check it in Settings.',1);return}
+      if(!res.ok)throw new Error(r.error||'scan_failed');
+    }else r=await ocrLocal(f);
+    if(!r||r.readable===false||!Array.isArray(r.items)||!r.items.length){setStatus('Couldn’t find any items on that image. Try a sharper, straight-on photo, or type the items in.',1);return}
+    await startBill(r,false);
+  }catch(err){setStatus(navigator.onLine?'Couldn’t read that receipt. Try again, or type the items in.':'You’re offline, so the receipt can’t be read. Try again when you’re back online.',1)}
+}
+
+/* basic on-device OCR fallback (no passcode / demo mode) */
+async function ocrLocal(f){
+  setStatus('Reading the receipt on this phone (basic mode)…'+progress);
+  await loadScript('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js');
+  const dataUrl=await shrink(f,1800,'image/png');
+  const{data:{text}}=await window.Tesseract.recognize(dataUrl,'eng',{logger:m=>{if(m.status==='recognizing text'){S.status=`Reading the receipt on this phone (basic mode)… ${Math.round(m.progress*100)}%`+progress;render()}}});
+  return parseText(text);
+}
+function parseText(text){
+  const out={merchant:'',currency:'',items:[],subtotal:null,service_charge:null,tax:null,rounding:null,discount:null,total:null};
+  const lines=text.split(/\n/).map(l=>l.replace(/\s+/g,' ').trim()).filter(Boolean);
+  out.merchant=(lines.find(l=>/[a-z]{3}/i.test(l)&&!/\d{2}[.,]\d{2}\s*$/.test(l))||'').slice(0,60);
+  if(/\bRM\b/i.test(text))out.currency='RM';else if(/S\$/.test(text))out.currency='S$';
+  let done=false;
+  for(const l of lines){
+    const m=l.match(/^(.*?)[\s:]+(?:RM|\$)?\s*(-?\d{1,5}[.,]\d{2})\s*[A-Z]?$/i);if(!m)continue;
+    const label=m[1].trim(),amt=num(m[2].replace(',','.')),L=label.toLowerCase();
+    if(/sub\s*-?total/.test(L)){out.subtotal=amt;continue}
+    if(/service|svc|s\/c|\bsc\b/.test(L)){out.service_charge=amt;continue}
+    if(/\b(sst|gst|tax|vat)\b/.test(L)){out.tax=amt;continue}
+    if(/round/.test(L)){out.rounding=amt;continue}
+    if(/disc/.test(L)){out.discount=-Math.abs(amt);continue}
+    if(/total|amount due|grand|nett|net amt/.test(L)){if(out.total==null)out.total=amt;done=true;continue}
+    if(/cash|change|visa|master|card|tender|paid|balance|tng|duitnow|qr/.test(L)||done)continue;
+    if(!/[a-z]{2}/i.test(label))continue;
+    const q=label.match(/^(\d{1,2})\s*[xX@]?\s+(.+)$/);
+    out.items.push({name:(q?q[2]:label).replace(/[^\w\s()&'.\/+-]/g,'').trim(),qty:q?+q[1]:1,amount:amt});
+  }
+  return out;
+}
+
+/* ======================= settings sheet ======================= */
+let qrDraft=null,lastFocus=null;
+function openSettings(msg){
+  const m=$('#setMsg');m.textContent=msg||'';m.hidden=!msg;
+  $('#sName').value=settings.myName||'';$('#sCur').value=settings.currency||'RM';$('#sNote').value=settings.payNote||'';$('#sKey').value=settings.scanKey||'';
+  $('#sKeyWrap').hidden=!LIVE;$('#sKeyNote').hidden=!LIVE;
+  qrDraft=settings.payQr||null;showQr();lastFocus=document.activeElement;
+  const sh=$('#sheet');sh.classList.add('open');sh.setAttribute('aria-hidden','false');setTimeout(()=>$('#sName').focus({preventScroll:true}),0);
+}
+function closeSettings(){const sh=$('#sheet');sh.classList.remove('open');sh.setAttribute('aria-hidden','true');if(lastFocus&&lastFocus.focus)lastFocus.focus({preventScroll:true})}
+function showQr(){$('#sQrPrev').innerHTML=qrDraft?`<div class="pay"><div class="qr small"><img src="${esc(qrDraft)}" alt="Your QR"></div><button type="button" class="sm" id="sQrRm">Remove</button></div>`:'';const b=$('#sQrRm');if(b)b.onclick=()=>{qrDraft=null;showQr()}}
+$('#sQr').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{qrDraft=await shrink(f,700,'image/png');if(qrDraft.length>350000)qrDraft=await shrink(f,600,'image/jpeg');showQr()}catch(err){flash('Couldn’t read that image.',1)}};
+$('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet')closeSettings()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#sheet').classList.contains('open'))closeSettings()});
+$('#setForm').addEventListener('submit',async e=>{
+  e.preventDefault();const n=$('#sName').value.trim().replace(/\s+/g,' ');if(!n){const m=$('#setMsg');m.textContent='Add your name.';m.hidden=false;$('#sName').focus();return}
+  settings={myName:n,currency:$('#sCur').value.trim()||'RM',payNote:$('#sNote').value.trim(),scanKey:$('#sKey').value.trim(),payQr:qrDraft||''};saveLocal();
+  const btn=$('#sSave'),b=S.bill;
+  if(b&&isOwner()){btn.setAttribute('aria-busy','true');btn.disabled=true;b.data.payQr=settings.payQr;b.data.payNote=settings.payNote;await saveData();btn.removeAttribute('aria-busy');btn.disabled=false}
+  closeSettings();flash('Saved');render();
+});
+
+/* ======================= start ======================= */
+route();
+}
+</script>
+</body>
+</html>
