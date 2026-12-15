@@ -189,6 +189,7 @@ details summary{display:flex;align-items:center;min-height:var(--tap-min);cursor
 /* ---------- charges & totals ---------- */
 .charges{display:grid;grid-template-columns:repeat(auto-fit,minmax(var(--field-min),1fr));gap:var(--space-3);margin-top:var(--space-3)}
 .charges label{display:grid;gap:var(--space-1);font-size:var(--text-sm);color:var(--color-text-muted);font-weight:var(--weight-medium)}
+.charges label.wide{grid-column:1/-1}
 .charges label.ck{display:flex;align-items:center;gap:var(--space-3);min-height:var(--tap-min);color:var(--color-text);font-size:var(--text-base);cursor:pointer}
 .charges .ck input{width:var(--checkbox);height:var(--checkbox);min-height:0;accent-color:var(--color-accent)}
 .tot{display:grid;max-width:var(--form-max);margin-top:var(--space-4)}
@@ -345,16 +346,17 @@ const payerP=()=>S.bill.people.find(p=>p.name===S.bill.data.payer);
 function calc(b){
   const d=b.data,items=d.items||[],people=b.people;
   const sub=items.reduce((s,i)=>s+num(i.price),0);
-  const svc=sub*num(d.svcPct)/100,tax=(sub+(d.taxOnSvc?svc:0))*num(d.taxPct)/100,adj=num(d.adjust),total=sub+svc+tax+adj;
+  const inc=!!d.inclusive,svcP=inc?0:num(d.svcPct),taxP=inc?0:num(d.taxPct);
+  const svc=sub*svcP/100,tax=(sub+(d.taxOnSvc?svc:0))*taxP/100,adj=num(d.adjust),total=sub+svc+tax+adj;
   const per=people.map(p=>({p,base:0,items:[]})),unassigned=[];
   items.forEach(i=>{const w=people.filter(p=>(p.picks||[]).includes(i.id));if(!w.length){unassigned.push(i);return}
     w.forEach(pp=>{const x=per.find(y=>y.p.id===pp.id),sh=num(i.price)/w.length;x.base+=sh;x.items.push({name:i.name,share:sh,n:w.length})})});
-  per.forEach(x=>{x.svc=x.base*num(d.svcPct)/100;x.tax=(x.base+(d.taxOnSvc?x.svc:0))*num(d.taxPct)/100;x.adj=sub?adj*x.base/sub:0;x.raw=x.base+x.svc+x.tax+x.adj});
+  per.forEach(x=>{x.svc=x.base*svcP/100;x.tax=(x.base+(d.taxOnSvc?x.svc:0))*taxP/100;x.adj=sub?adj*x.base/sub:0;x.raw=x.base+x.svc+x.tax+x.adj});
   // largest-remainder rounding so the shares add up to the cent
   const target=Math.round(per.reduce((s,x)=>s+x.raw,0)*100),fl=per.map(x=>Math.floor(x.raw*100+1e-6));let left=target-fl.reduce((a,c)=>a+c,0);
   per.map((x,i)=>[i,x.raw*100-fl[i]]).sort((a,b)=>b[1]-a[1]).forEach(([i])=>{if(left>0){fl[i]++;left--}});
   per.forEach((x,i)=>x.total=fl[i]/100);
-  return{sub,svc,tax,adj,total,per,unassigned,unTotal:total-target/100,byId:Object.fromEntries(per.map(x=>[x.p.id,x]))};
+  return{inc,sub,svc,tax,adj,total,per,unassigned,unTotal:total-target/100,byId:Object.fromEntries(per.map(x=>[x.p.id,x]))};
 }
 
 /* ======================= routing & sync ======================= */
@@ -480,6 +482,7 @@ function itemsHTML(b,activeId,mode){
       <div class="acts">${own&&num(i.qty)>1?`<button class="sm" data-act="split" data-id="${esc(i.id)}">Split ${esc(i.qty)}</button>`:''}${own&&b.people.length>1?`<button class="sm" data-act="all" data-id="${esc(i.id)}">Everyone</button>`:''}</div></li>`}).join('')+'</ul>';
 }
 function totalsHTML(c){
+  if(c.inc)return [['Items (service charge and tax included)',c.sub]].concat(c.adj?[['Rounding / discount',c.adj]]:[]).map(([l,v])=>`<div><span>${l}</span><span>${fmt(v)}</span></div>`).join('')+`<div class="t"><span>Total</span><span>${fmt(c.total)}</span></div>`;
   return [['Items',c.sub],['Service charge',c.svc],['Tax',c.tax]].concat(c.adj?[['Rounding / discount',c.adj]]:[]).map(([l,v])=>`<div><span>${l}</span><span>${fmt(v)}</span></div>`).join('')+`<div class="t"><span>Total</span><span>${fmt(c.total)}</span></div>`;
 }
 function checkHTML(b,c){const rt=b.data.receiptTotal;if(rt==null||rt===''||Math.abs(num(rt)-c.total)<.005)return '';const d=r2(num(rt)-c.total);
@@ -539,12 +542,13 @@ function ownerView(b,c){
   <section class="band"><div class="wrap">
     <h2>Service charge and tax</h2>
     <div class="charges">
-      <label>Service charge %<input data-f="svcPct" type="number" inputmode="decimal" step="0.01" min="0" value="${num(d.svcPct)?r2(d.svcPct):''}"${final?' disabled':''}></label>
-      <label>Tax (SST) %<input data-f="taxPct" type="number" inputmode="decimal" step="0.01" min="0" value="${num(d.taxPct)?r2(d.taxPct):''}"${final?' disabled':''}></label>
+      <label class="ck wide"><input type="checkbox" data-f="inclusive"${d.inclusive?' checked':''}${final?' disabled':''}> Prices already include service charge and tax (the receipt says “inclusive” and the total equals the subtotal)</label>
+      <label${d.inclusive?' hidden':''}>Service charge %<input data-f="svcPct" type="number" inputmode="decimal" step="0.01" min="0" value="${num(d.svcPct)?r2(d.svcPct):''}"${final?' disabled':''}></label>
+      <label${d.inclusive?' hidden':''}>Tax (SST) %<input data-f="taxPct" type="number" inputmode="decimal" step="0.01" min="0" value="${num(d.taxPct)?r2(d.taxPct):''}"${final?' disabled':''}></label>
       <label>Rounding / discount<input data-f="adjust" type="number" inputmode="decimal" step="0.01" value="${num(d.adjust)?r2(d.adjust):''}"${final?' disabled':''}></label>
       <label>Receipt total<input data-f="receiptTotal" type="number" inputmode="decimal" step="0.01" min="0" placeholder="optional" value="${d.receiptTotal??''}"${final?' disabled':''}></label>
       <label>Currency<input data-f="currency" maxlength="5" value="${esc(d.currency)}"${final?' disabled':''}></label>
-      <label class="ck"><input type="checkbox" data-f="taxOnSvc"${d.taxOnSvc?' checked':''}${final?' disabled':''}> Tax is charged on the service charge too</label>
+      <label class="ck"${d.inclusive?' hidden':''}><input type="checkbox" data-f="taxOnSvc"${d.taxOnSvc?' checked':''}${final?' disabled':''}> Tax is charged on the service charge too</label>
     </div>
     <div class="tot">${totalsHTML(c)}</div>${checkHTML(b,c)}
   </div></section>
@@ -576,7 +580,8 @@ function friendView(b,c){
         <div class="display">${display(x.total)}</div>
         ${vp.paid?'<p class="pill ok enter">Marked as paid</p>':''}
         <ul class="lines">${x.items.map(i=>`<li><span>${esc(i.name)}${i.n>1?` <small>÷${i.n}</small>`:''}</span><span>${i.share.toFixed(2)}</span></li>`).join('')||'<li><span class="muted">Nothing picked</span><span></span></li>'}
-        ${x.base?`<li><span class="muted">Service charge + tax${x.adj?' + rounding':''}</span><span>${(x.svc+x.tax+x.adj).toFixed(2)}</span></li>`:''}</ul>
+        ${x.base&&(!c.inc||x.adj)?`<li><span class="muted">${c.inc?'Rounding':'Service charge + tax'+(x.adj?' + rounding':'')}</span><span>${(x.svc+x.tax+x.adj).toFixed(2)}</span></li>`:''}</ul>
+        ${c.inc?'<p class="muted section-gap">Prices on this receipt already include service charge and tax.</p>':''}
         ${!meP?`<p><button class="link" data-act="viewas" data-id="">Not ${esc(vp.name)}?</button></p>`:''}
       </div>
       <div>${isPayer?'':`<h2>Pay ${esc(d.payer)} by DuitNow</h2>
@@ -665,7 +670,7 @@ document.addEventListener('submit',async e=>{
 document.addEventListener('input',e=>{
   const b=S.bill;if(!b||!isOwner())return;const t=e.target;
   if(t.dataset.f){const k=t.dataset.f;
-    b.data[k]=k==='taxOnSvc'?t.checked:k==='title'||k==='currency'?t.value:k==='receiptTotal'?(t.value===''?null:num(t.value)):num(t.value);
+    b.data[k]=k==='taxOnSvc'||k==='inclusive'?t.checked:k==='title'||k==='currency'?t.value:k==='receiptTotal'?(t.value===''?null:num(t.value)):num(t.value);
   }else if(t.dataset.if){const it=b.data.items.find(i=>i.id===t.closest('[data-id]').dataset.id);if(!it)return;const k=t.dataset.if;it[k]=k==='name'?t.value:num(t.value)}
   else return;
   dataChanged();render(); // totals update live; the focused field is left alone
@@ -678,20 +683,24 @@ document.addEventListener('change',e=>{if(e.target.id==='file'&&e.target.files[0
 document.addEventListener('keydown',e=>{if(e.target.id==='drop'&&(e.key==='Enter'||e.key===' ')){e.preventDefault();$('#file').click()}});
 
 /* ======================= creating a bill ======================= */
-async function startBill(r,manual){
+async function startBill(r,manual,basic){
   if(!settings.myName){openSettings('Add your name first. You’re the one who paid, so friends will see it.');return}
   const items=(Array.isArray(r.items)?r.items:[]).filter(i=>i&&i.name).map(i=>({id:uid(),name:String(i.name).slice(0,80),qty:Math.max(1,Math.round(num(i.qty)||1)),price:r2(num(i.amount))}));
   const data={title:r.merchant?String(r.merchant).slice(0,60):'',currency:r.currency?String(r.currency).slice(0,5):(settings.currency||'RM'),items,svcPct:0,taxPct:0,taxOnSvc:true,adjust:0,receiptTotal:null,
     payer:settings.myName,payQr:settings.payQr||'',payNote:settings.payNote||''};
   const isum=items.reduce((a,i)=>a+i.price,0),s=num(r.subtotal)||isum,sv=num(r.service_charge),tx=num(r.tax);
-  if(s&&sv)data.svcPct=r2(sv/s*100);
-  if(s&&tx){const a=tx/(s+sv)*100,bb=tx/s*100;data.taxOnSvc=!sv||Math.abs(a-Math.round(a))<=Math.abs(bb-Math.round(bb));const p=data.taxOnSvc?a:bb;data.taxPct=Math.abs(p-Math.round(p))<.06?Math.round(p):r2(p)}
-  if(num(r.total)){const c=calc({data,people:[]});data.receiptTotal=r2(num(r.total));const adj=r2(data.receiptTotal-c.total);data.adjust=Math.abs(adj)<.005?0:adj}
+  // "inclusive" receipts: menu prices already contain service charge and tax, so the total equals the subtotal
+  data.inclusive=!!r.charges_inclusive||(!!(sv||tx)&&num(r.total)>0&&Math.abs(num(r.total)-s)<0.1);
+  if(data.inclusive){/* nothing to add on top */}
+  else if(s&&sv)data.svcPct=r2(sv/s*100);
+  if(!data.inclusive&&s&&tx){const a=tx/(s+sv)*100,bb=tx/s*100;data.taxOnSvc=!sv||Math.abs(a-Math.round(a))<=Math.abs(bb-Math.round(bb));const p=data.taxOnSvc?a:bb;data.taxPct=Math.abs(p-Math.round(p))<.06?Math.round(p):r2(p)}
+  if(num(r.total)){const c=calc({data,people:[]});data.receiptTotal=r2(num(r.total));const adj=r2(data.receiptTotal-c.total);data.adjust=Math.abs(adj)>=.005&&Math.abs(adj)<1?adj:0} // bigger gaps are misread lines, flagged for checking instead
   try{
     const res=await API.create_bill({p_data:data,p_names:[settings.myName]});owner[res.id]=res.owner_key;saveLocal();
     const off=r.subtotal!=null&&Math.abs(isum-num(r.subtotal))>=.01;
     S.status=manual?'':`Found ${items.length} item${items.length===1?'':'s'}. Check them against the photo, add your friends, then send the link.`+(off?` Items add up to ${isum.toFixed(2)} but the receipt subtotal is ${num(r.subtotal).toFixed(2)}, so tap Edit items to fix misread lines.`:'');
-    S.statusErr=!manual&&off;
+    if(!manual&&basic)S.status+=` Basic reading can miss or misread lines, so check every line against the photo${data.receiptTotal?'':' and type the receipt total into “Receipt total” below to double-check'}.`;
+    S.statusErr=!manual&&(off||basic);
     await go('?b='+res.id);if(manual||!items.length){S.editMode=true;render()}
   }catch(err){setStatus('Couldn’t create the bill. '+errMsg(err),1)}
 }
@@ -717,9 +726,9 @@ async function scan(f){
       r=await res.json().catch(()=>({}));
       if(res.status===401){setStatus('The scan passcode doesn’t match. Check it in Settings.',1);return}
       if(!res.ok)throw new Error(r.error||'scan_failed');
-    }else r=await ocrLocal(f);
+    }else{r=await ocrLocal(f);r.basic=true}
     if(!r||r.readable===false||!Array.isArray(r.items)||!r.items.length){setStatus('Couldn’t find any items on that image. Try a sharper, straight-on photo, or type the items in.',1);return}
-    await startBill(r,false);
+    await startBill(r,false,!!r.basic);
   }catch(err){setStatus(navigator.onLine?'Couldn’t read that receipt. Try again, or type the items in.':'You’re offline, so the receipt can’t be read. Try again when you’re back online.',1)}
 }
 
@@ -727,29 +736,47 @@ async function scan(f){
 async function ocrLocal(f){
   setStatus('Reading the receipt on this phone (basic mode)…'+progress);
   await loadScript('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js');
-  const dataUrl=await shrink(f,1800,'image/png');
-  const{data:{text}}=await window.Tesseract.recognize(dataUrl,'eng',{logger:m=>{if(m.status==='recognizing text'){S.status=`Reading the receipt on this phone (basic mode)… ${Math.round(m.progress*100)}%`+progress;render()}}});
-  return parseText(text);
+  const img=await prepForOcr(f);
+  const w=await window.Tesseract.createWorker('eng',1,{logger:m=>{if(m.status==='recognizing text'){S.status=`Reading the receipt on this phone (basic mode)… ${Math.round(m.progress*100)}%`+progress;render()}}});
+  try{await w.setParameters({tessedit_pageseg_mode:'6',preserve_interword_spaces:'1'});const{data:{text}}=await w.recognize(img);return parseText(text)}
+  finally{w.terminate()}
+}
+// grayscale + contrast stretch: thermal receipts are faint and grey
+async function prepForOcr(f){
+  const bmp=await createImageBitmap(f);const k=Math.min(2,2400/Math.max(bmp.width,bmp.height));
+  const cv=document.createElement('canvas');cv.width=Math.round(bmp.width*k);cv.height=Math.round(bmp.height*k);
+  const g=cv.getContext('2d',{willReadFrequently:true});g.drawImage(bmp,0,0,cv.width,cv.height);
+  const id=g.getImageData(0,0,cv.width,cv.height),px=id.data,hist=new Uint32Array(256),n=px.length/4;
+  for(let i=0;i<px.length;i+=4){const y=(px[i]*299+px[i+1]*587+px[i+2]*114)/1000|0;px[i]=y;hist[y]++}
+  let lo=0,hi=255,acc=0;while(acc+hist[lo]<n*.02)acc+=hist[lo++];acc=0;while(acc+hist[hi]<n*.02)acc+=hist[hi--];
+  const span=Math.max(1,hi-lo);for(let i=0;i<px.length;i+=4){const v=Math.max(0,Math.min(255,(px[i]-lo)*255/span));px[i]=px[i+1]=px[i+2]=v}
+  g.putImageData(id,0,0);return cv.toDataURL('image/png');
 }
 function parseText(text){
-  const out={merchant:'',currency:'',items:[],subtotal:null,service_charge:null,tax:null,rounding:null,discount:null,total:null};
-  const lines=text.split(/\n/).map(l=>l.replace(/\s+/g,' ').trim()).filter(Boolean);
-  out.merchant=(lines.find(l=>/[a-z]{3}/i.test(l)&&!/\d{2}[.,]\d{2}\s*$/.test(l))||'').slice(0,60);
+  const out={merchant:'',currency:'',items:[],subtotal:null,service_charge:null,tax:null,rounding:null,discount:null,total:null,charges_inclusive:false};
+  const lines=text.split(/\n/).map(l=>l.replace(/[|_~`]/g,' ').replace(/\s+/g,' ').trim()).filter(Boolean);
+  out.merchant=(lines.find(l=>/[a-z]{3}/i.test(l)&&!/\d[.,]\d{2}\s*$/.test(l)&&!/invoice|receipt|table|tel|h\/p|no\b/i.test(l))||'').slice(0,60);
   if(/\bRM\b/i.test(text))out.currency='RM';else if(/S\$/.test(text))out.currency='S$';
+  if(/inclusive|incl\.?\s*(of\s*)?(svc|service|sst|tax)/i.test(text))out.charges_inclusive=true;
   let done=false;
-  for(const l of lines){
-    const m=l.match(/^(.*?)[\s:]+(?:RM|\$)?\s*(-?\d{1,5}[.,]\d{2})\s*[A-Z]?$/i);if(!m)continue;
-    const label=m[1].trim(),amt=num(m[2].replace(',','.')),L=label.toLowerCase();
-    if(/sub\s*-?total/.test(L)){out.subtotal=amt;continue}
-    if(/service|svc|s\/c|\bsc\b/.test(L)){out.service_charge=amt;continue}
-    if(/\b(sst|gst|tax|vat)\b/.test(L)){out.tax=amt;continue}
+  for(const raw of lines){
+    // price at the end: digits, a . or , then exactly two digits; OCR often reads 0 as O
+    const m=raw.match(/^(.*?)[\s:]+(?:RM|\$)?\s*(-?[\dOo]{1,5}[.,][\dOo]{2})(?:\s*[A-Z*])?[^A-Za-z0-9]*$/i);if(!m)continue;
+    const label=m[1].trim(),amt=num(m[2].replace(/[Oo]/g,'0').replace(',','.')),L=label.toLowerCase();
+    if(/sub\s*-?\s*tota?l/.test(L)){out.subtotal=amt;continue}
+    if(/service\s*charge|svc|s\/c|\bsc\b/.test(L)){out.service_charge=amt;continue}
+    if(/\b(sst|gst|tax|vat)\b|service\s*tax/.test(L)){out.tax=amt;continue}
     if(/round/.test(L)){out.rounding=amt;continue}
     if(/disc/.test(L)){out.discount=-Math.abs(amt);continue}
     if(/total|amount due|grand|nett|net amt/.test(L)){if(out.total==null)out.total=amt;done=true;continue}
-    if(/cash|change|visa|master|card|tender|paid|balance|tng|duitnow|qr/.test(L)||done)continue;
-    if(!/[a-z]{2}/i.test(label))continue;
-    const q=label.match(/^(\d{1,2})\s*[xX@]?\s+(.+)$/);
-    out.items.push({name:(q?q[2]:label).replace(/[^\w\s()&'.\/+-]/g,'').trim(),qty:q?+q[1]:1,amount:amt});
+    if(/cash|change|visa|master|card|tender|paid|balance|tng|duitnow|qr|taxable|summary/.test(L)||done)continue;
+    if(/\d\s*[.,]\s*\d{2}/.test(label))continue; // a second amount on the line: tax-summary or total rows, not a dish
+    // strip stray 1-2 character OCR noise before the quantity, e.g. "ia 1 Earl Grey"
+    let name=label.replace(/^[^A-Za-z0-9]+/,'').replace(/^[A-Za-z]{1,2}\s+(?=\d)/,'').replace(/^[a-z]\s+(?=[A-Z])/,'');
+    const q=name.match(/^(\d{1,2})\s*[^\w\s]?\s*[xX@*]?\s+(.+)$/);let qty=1;if(q){qty=+q[1];name=q[2]}
+    name=name.replace(/^\d{1,2}\s+(?=[A-Za-z])/,'').replace(/[^\w\s()&'.\/+-]/g,'').replace(/\s+/g,' ').trim();
+    if(!/[a-z]{3}/i.test(name))continue;
+    out.items.push({name,qty:Math.min(qty,20),amount:amt});
   }
   return out;
 }
